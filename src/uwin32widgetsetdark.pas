@@ -51,7 +51,7 @@ procedure TryEnforceDarkStyleForCtrl(AWinControl: TWinControl);
 implementation
 
 uses
-  Classes, SysUtils, Win32Int, WSLCLClasses, Forms, Windows, Win32Proc, Menus,
+  JwaWinUser, Classes, SysUtils, Win32Int, WSLCLClasses, Forms, Windows, Win32Proc, Menus,
   LCLType, Win32WSComCtrls, ComCtrls, LMessages, Win32WSStdCtrls,
   WSStdCtrls, Win32WSControls, StdCtrls, WSControls, Graphics, Themes, LazUTF8,
   UxTheme, Win32Themes, ExtCtrls, WSMenus, JwaWinGDI, FPImage, Math, uDarkStyle,
@@ -638,6 +638,46 @@ begin
 end;
 
 { TWin32WSPopupMenuDark }
+
+const
+  ID_SUB_POPUPMENU = 8;
+
+var
+  PopupMenuEventHook: THandle;
+
+function GetSysColorBrushDark(nIndex: longint): HBRUSH; stdcall; forward;
+
+function PopupMenuBorderProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
+  lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
+var
+  DC: HDC;
+  Bounds: TRect;
+begin
+  Result:= DefSubclassProc(Window, Msg, wParam, lParam);
+  if (Msg <> WM_NCPAINT) or not IsDarkModeEnabled then Exit;
+  if not Windows.GetWindowRect(Window, Bounds) then Exit;
+  OffsetRect(Bounds, -Bounds.Left, -Bounds.Top);
+  DC:= GetWindowDC(Window);
+  if DC = 0 then Exit;
+  try
+    Windows.FrameRect(DC, Bounds, GetSysColorBrushDark(COLOR_ACTIVEBORDER));
+  finally
+    ReleaseDC(Window, DC);
+  end;
+end;
+
+procedure PopupMenuOpened(Hook: THandle; Event: DWORD; Window: HWND; ObjectID,
+  ChildID: LongInt; ThreadID, Time: DWORD); stdcall;
+var
+  ClassName: array[0..31] of WideChar;
+begin
+  if not IsDarkModeEnabled or (Window = 0) then Exit;
+  if GetClassNameW(Window, @ClassName[0], Length(ClassName)) = 0 then Exit;
+  if (lstrcmpW(@ClassName[0], '#32768') = 0) and
+     (GetWindowLongPtr(Window, GWL_STYLE) and WS_BORDER <> 0) and
+     SetWindowSubclass(Window, @PopupMenuBorderProc, ID_SUB_POPUPMENU, 0) then
+    Windows.RedrawWindow(Window, nil, 0, RDW_INVALIDATE or RDW_FRAME or RDW_UPDATENOW);
+end;
 
 class procedure TWin32WSPopupMenuDark.Popup(const APopupMenu: TPopupMenu;
   const X, Y: integer);
@@ -1688,6 +1728,9 @@ begin
   WSMenus.RegisterMenu;
   WSMenus.RegisterPopupMenu;
   RegisterWSComponent(TPopupMenu, TWin32WSPopupMenuDark);
+  if PopupMenuEventHook = 0 then
+    PopupMenuEventHook:= JwaWinUser.SetWinEventHook(EVENT_SYSTEM_MENUPOPUPSTART, EVENT_SYSTEM_MENUPOPUPSTART,
+      0, @PopupMenuOpened, GetCurrentProcessId, GetCurrentThreadId, WINEVENT_OUTOFCONTEXT);
 
   WSForms.RegisterScrollBox;
   RegisterWSComponent(TScrollBox, TWin32WSScrollBoxDark);
@@ -2668,6 +2711,8 @@ end;
 
 initialization
 finalization
+  if PopupMenuEventHook <> 0 then
+    JwaWinUser.UnhookWinEvent(PopupMenuEventHook);
   if Assigned(ThemeClass) then
     FreeAndNil(ThemeClass);
 end.

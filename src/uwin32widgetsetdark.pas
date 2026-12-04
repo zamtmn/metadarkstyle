@@ -2160,6 +2160,10 @@ begin
     ALight:= Lighter(AColor, 160);
 
     case iPartId of
+      TABP_TABITEM,
+      TABP_TABITEMLEFTEDGE,
+      TABP_TABITEMBOTHEDGE,
+      TABP_TABITEMRIGHTEDGE,
       TABP_TOPTABITEM,
       TABP_TOPTABITEMLEFTEDGE,
       TABP_TOPTABITEMBOTHEDGE,
@@ -2183,7 +2187,8 @@ begin
         LCanvas.FillRect(ARect);
         LCanvas.Pen.Color:= ALight;
 
-        if iPartId in [TABP_TOPTABITEMLEFTEDGE, TABP_TOPTABITEMBOTHEDGE] then
+        if iPartId in [TABP_TABITEMLEFTEDGE, TABP_TABITEMBOTHEDGE,
+                       TABP_TOPTABITEMLEFTEDGE, TABP_TOPTABITEMBOTHEDGE] then
         begin
           // Draw left border
           LCanvas.Line(pRect.Left, pRect.Top, pRect.Left, pRect.Bottom);
@@ -2196,7 +2201,7 @@ begin
         end
         else begin
           // Draw left border
-          if (iPartId = TABP_TOPTABITEM) then
+          if iPartId in [TABP_TABITEM, TABP_TOPTABITEM] then
           begin
             LCanvas.Line(pRect.Left, pRect.Top, pRect.Left, pRect.Bottom - 1);
           end;

@@ -934,6 +934,7 @@ var
   TextCenter:integer;
   TS: TTextStyle;
   OldCanvasHandle: HDC;
+  SavedDC: Integer;
 begin
   Info:= GetWin32WindowInfo(Window);
   if (Info = nil) or (Info^.WinControl = nil) then
@@ -1003,9 +1004,17 @@ begin
                   OldCanvasHandle:= StatusBar.Canvas.Handle
                 else
                   OldCanvasHandle:= 0;
-                StatusBar.Canvas.Handle:= DC;
-                StatusBar.OnDrawPanel(StatusBar, APanel, Rect);
-                StatusBar.Canvas.Handle:= OldCanvasHandle;
+                SavedDC:= SaveDC(DC);
+                if SavedDC <> 0 then begin
+                  try
+                    IntersectClipRect(DC, Rect.Left, Rect.Top, Rect.Right, Rect.Bottom);
+                    StatusBar.Canvas.Handle:= DC;
+                    StatusBar.OnDrawPanel(StatusBar, APanel, Rect);
+                  finally
+                    StatusBar.Canvas.Handle:= OldCanvasHandle;
+                    RestoreDC(DC, SavedDC);
+                  end;
+                end;
               end;
             end;
           end;
@@ -1027,8 +1036,8 @@ begin
     finally
       LCanvas.Handle:= 0;
       LCanvas.Free;
+      EndPaint(Window, @ps);
     end;
-    EndPaint(Window, @ps);
     Result:= 0;
   end
   else

@@ -110,6 +110,7 @@ var
   dark: BOOL;
   dwAttribute: DWORD;
 begin
+  if not g_darkModeSupported or not Assigned(DwmSetWindowAttribute) then Exit;
   dark:= (_IsDarkModeAllowedForWindow(hWnd) and ShouldAppsUseDarkMode);
 
   if (Win32BuildNumber < 19041) then

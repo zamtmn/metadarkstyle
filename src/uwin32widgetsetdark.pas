@@ -1082,9 +1082,10 @@ function DrawThemeTextDark(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer;
 function needMenuGrayText(iPartId, iStateId: Integer):Boolean;
 begin
   case iPartId of
-      MENU_POPUPITEM:Result:=(iStateId = MDS_PRESSED)or(iStateId = MDS_DISABLED);
+    MENU_POPUPITEM: Result:= iStateId in [MPI_DISABLED, MPI_DISABLEDHOT];
+    MENU_BARITEM: Result:= iStateId in [MBI_DISABLED, MBI_DISABLEDHOT, MBI_DISABLEDPUSHED];
     else
-      Result:=(iStateId in [MBI_DISABLED,MBI_DISABLEDHOT,MBI_DISABLEDPUSHED])and(iPartId<>MENU_BARITEM);
+      Result:= False;
   end;
 end;
 var
@@ -1252,7 +1253,10 @@ begin
           AStyle.Alignment:= taCenter;
           LCanvas.Brush.Style:= bsClear;
           LCanvas.Font.Name:= 'Segoe MDL2 Assets';
-          LCanvas.Font.Color:= SysColor[COLOR_MENUTEXT];//RGBToColor(212, 212, 212);
+          if iStateId in [MC_CHECKMARKDISABLED, MC_BULLETDISABLED] then
+            LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT]
+          else
+            LCanvas.Font.Color:= SysColor[COLOR_MENUTEXT];
           LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, MDL_CHECKBOX_CHECKED, AStyle);
         end;
 
@@ -1271,7 +1275,10 @@ begin
           LRect:= pRect;
           InflateRect(LRect, -1, -1);
           LCanvas.Pen.Color:= SysColor[COLOR_MENU];//RGBToColor(45, 45, 45);
-          LCanvas.Brush.Color:= SysColor[COLOR_MENUHILIGHT];//RGBToColor(81, 81, 81);
+          if iStateId = MCB_DISABLED then
+            LCanvas.Brush.Color:= SysColor[COLOR_MENU]
+          else
+            LCanvas.Brush.Color:= SysColor[COLOR_MENUHILIGHT];
           LCanvas.RoundRect(LRect, 6, 6);
         end;
 
@@ -1279,7 +1286,10 @@ begin
         begin
           LCanvas.Brush.Style:= bsClear;
           LCanvas.Font.Name:= 'Segoe MDL2 Assets';
-          LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT];//RGBToColor(111, 111, 111);
+          if iStateId = MSM_DISABLED then
+            LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT]
+          else
+            LCanvas.Font.Color:= SysColor[COLOR_MENUTEXT];
           LCanvas.TextOut(pRect.Left, pRect.Top, MDL_MENU_SUBMENU);
         end;
       finally

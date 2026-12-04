@@ -56,7 +56,7 @@ uses
   WSStdCtrls, Win32WSControls, StdCtrls, WSControls, Graphics, Themes, LazUTF8,
   UxTheme, Win32Themes, ExtCtrls, WSMenus, JwaWinGDI, FPImage, Math, uDarkStyle,
   WSComCtrls, CommCtrl, uImport, WSForms, Win32WSButtons, Buttons, Win32Extra,
-  Win32WSForms, Win32WSSpin, Spin, Win32WSMenus, Dialogs, GraphUtil,
+  Win32WSForms, Win32WSSpin, WSSpin, Spin, Win32WSMenus, Dialogs, GraphUtil,
   gmap, gutil, TmSchema, InterfaceBase;
 
 type
@@ -89,6 +89,18 @@ type
             const AParams: TCreateParams): HWND; override;
       class function GetDefaultColor(const AControl: TControl;
             const ADefaultColorType: TDefaultColorType): TColor; override;
+    end;
+
+    TWin32WSCustomEditDark = class(TWin32WSCustomEdit)
+    published
+      class function CreateHandle(const AWinControl: TWinControl;
+            const AParams: TCreateParams): HWND; override;
+    end;
+
+    TWin32WSCustomFloatSpinEditDark = class(TWin32WSCustomFloatSpinEdit)
+    published
+      class function CreateHandle(const AWinControl: TWinControl;
+            const AParams: TCreateParams): HWND; override;
     end;
 
     { TWin32WSCustomMemoDark }
@@ -155,6 +167,7 @@ const
   ID_SUB_STATUSBAR   = 4;
   ID_SUB_TRACKBAR    = 5;
   ID_SUB_LISTVIEW    = 6;
+  ID_SUB_EDIT        = 7;
 
 const
   themelib = 'uxtheme.dll';
@@ -1531,6 +1544,63 @@ begin
   end;
 end;
 
+function EditBorderWindowProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
+  lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
+var
+  DC: HDC;
+  Bounds, Client: TRect;
+  BorderColor: Integer;
+begin
+  Result:= DefSubclassProc(Window, Msg, wParam, lParam);
+  case Msg of
+    WM_SETFOCUS, WM_KILLFOCUS, WM_ENABLE:
+      Windows.RedrawWindow(Window, nil, 0, RDW_INVALIDATE or RDW_FRAME);
+    WM_NCPAINT:
+      begin
+        if not Windows.GetWindowRect(Window, Bounds) or not Windows.GetClientRect(Window, Client) then Exit;
+        MapWindowPoints(Window, 0, @Client, 2);
+        OffsetRect(Client, -Bounds.Left, -Bounds.Top);
+        OffsetRect(Bounds, -Bounds.Left, -Bounds.Top);
+        DC:= GetWindowDC(Window);
+        if DC = 0 then Exit;
+        try
+          ExcludeClipRect(DC, Client.Left, Client.Top, Client.Right, Client.Bottom);
+          if not IsWindowEnabled(Window) then
+            BorderColor:= COLOR_BTNSHADOW
+          else if Windows.GetFocus = Window then
+            BorderColor:= COLOR_HIGHLIGHT
+          else
+            BorderColor:= COLOR_GRAYTEXT;
+          Windows.FillRect(DC, Bounds, GetSysColorBrushDark(COLOR_BTNFACE));
+          Windows.FrameRect(DC, Bounds, GetSysColorBrushDark(BorderColor));
+        finally
+          ReleaseDC(Window, DC);
+        end;
+      end;
+  end;
+end;
+
+procedure ApplyEditBorder(Window: HWND; const Edit: TCustomEdit);
+begin
+  if (Window <> 0) and (Edit.BorderStyle = bsSingle) and
+     not (csDesigning in Edit.ComponentState) then
+    SetWindowSubclass(Window, @EditBorderWindowProc, ID_SUB_EDIT, 0);
+end;
+
+class function TWin32WSCustomEditDark.CreateHandle(
+  const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
+begin
+  Result:= inherited CreateHandle(AWinControl, AParams);
+  ApplyEditBorder(Result, TCustomEdit(AWinControl));
+end;
+
+class function TWin32WSCustomFloatSpinEditDark.CreateHandle(
+  const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
+begin
+  Result:= inherited CreateHandle(AWinControl, AParams);
+  ApplyEditBorder(Result, TCustomFloatSpinEdit(AWinControl));
+end;
+
 const
   ClassNameW: PWideChar = 'TCustomForm';
   ClassNameTC: PWideChar = 'TTOTAL_CMD'; // for compatibility with plugins
@@ -1670,6 +1740,10 @@ begin
   RegisterWSComponent(TCustomComboBox, TWin32WSCustomComboBoxDark);
 
   WSStdCtrls.RegisterCustomEdit;
+  RegisterWSComponent(TCustomEdit, TWin32WSCustomEditDark);
+
+  WSSpin.RegisterCustomFloatSpinEdit;
+  RegisterWSComponent(TCustomFloatSpinEdit, TWin32WSCustomFloatSpinEditDark);
 
   WSStdCtrls.RegisterCustomMemo;
   RegisterWSComponent(TCustomMemo, TWin32WSCustomMemoDark);

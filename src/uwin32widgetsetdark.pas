@@ -1286,7 +1286,7 @@ begin
         begin
           LCanvas.Brush.Style:= bsClear;
           LCanvas.Font.Name:= 'Segoe MDL2 Assets';
-          if iStateId = MSM_DISABLED then
+          if iStateId in [MSM_DISABLED, MSM_DISABLED + 2] then
             LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT]
           else
             LCanvas.Font.Color:= SysColor[COLOR_MENUTEXT];

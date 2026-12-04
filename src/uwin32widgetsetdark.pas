@@ -56,7 +56,7 @@ uses
   WSStdCtrls, Win32WSControls, StdCtrls, WSControls, Graphics, Themes, LazUTF8,
   UxTheme, Win32Themes, ExtCtrls, WSMenus, JwaWinGDI, FPImage, Math, uDarkStyle,
   WSComCtrls, CommCtrl, uImport, WSForms, Win32WSButtons, Buttons, Win32Extra,
-  Win32WSForms, Win32WSSpin, Spin, Win32WSMenus, Dialogs, GraphUtil,
+  Win32WSForms, Win32WSSpin, WSSpin, Spin, Win32WSMenus, Dialogs, GraphUtil,
   gmap, gutil, TmSchema, InterfaceBase;
 
 type
@@ -92,6 +92,12 @@ type
     end;
 
     TWin32WSCustomEditDark = class(TWin32WSCustomEdit)
+    published
+      class function CreateHandle(const AWinControl: TWinControl;
+            const AParams: TCreateParams): HWND; override;
+    end;
+
+    TWin32WSCustomFloatSpinEditDark = class(TWin32WSCustomFloatSpinEdit)
     published
       class function CreateHandle(const AWinControl: TWinControl;
             const AParams: TCreateParams): HWND; override;
@@ -1574,13 +1580,25 @@ begin
   end;
 end;
 
+procedure ApplyEditBorder(Window: HWND; const Edit: TCustomEdit);
+begin
+  if (Window <> 0) and (Edit.BorderStyle = bsSingle) and
+     not (csDesigning in Edit.ComponentState) then
+    SetWindowSubclass(Window, @EditBorderWindowProc, ID_SUB_EDIT, 0);
+end;
+
 class function TWin32WSCustomEditDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
-  if (Result <> 0) and (TCustomEdit(AWinControl).BorderStyle = bsSingle) and
-     not (csDesigning in AWinControl.ComponentState) then
-    SetWindowSubclass(Result, @EditBorderWindowProc, ID_SUB_EDIT, 0);
+  ApplyEditBorder(Result, TCustomEdit(AWinControl));
+end;
+
+class function TWin32WSCustomFloatSpinEditDark.CreateHandle(
+  const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
+begin
+  Result:= inherited CreateHandle(AWinControl, AParams);
+  ApplyEditBorder(Result, TCustomFloatSpinEdit(AWinControl));
 end;
 
 const
@@ -1723,6 +1741,9 @@ begin
 
   WSStdCtrls.RegisterCustomEdit;
   RegisterWSComponent(TCustomEdit, TWin32WSCustomEditDark);
+
+  WSSpin.RegisterCustomFloatSpinEdit;
+  RegisterWSComponent(TCustomFloatSpinEdit, TWin32WSCustomFloatSpinEditDark);
 
   WSStdCtrls.RegisterCustomMemo;
   RegisterWSComponent(TCustomMemo, TWin32WSCustomMemoDark);

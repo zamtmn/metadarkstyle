@@ -1555,6 +1555,39 @@ begin
   Result:= __CreateWindowExW(dwExStyle, lpClassName, lpWindowName, dwStyle, X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam);
 end;
 
+type
+  TQuestionDialogPlacement = class
+    WorkArea: TRect;
+    CenterRect: TRect;
+    Handled: Boolean;
+    procedure FormAdded(Sender: TObject; Form: TCustomForm);
+    procedure FirstShow(Sender: TObject);
+  end;
+
+procedure TQuestionDialogPlacement.FormAdded(Sender: TObject; Form: TCustomForm);
+begin
+  if Handled or not Form.ClassNameIs('TQuestionDlg') then Exit;
+  Handled:= True;
+  Form.SetInitialBounds(WorkArea.Left, WorkArea.Top, Form.Width, Form.Height);
+  Form.AddHandlerFirstShow(@FirstShow, True);
+end;
+
+procedure TQuestionDialogPlacement.FirstShow(Sender: TObject);
+var
+  Form: TCustomForm;
+  Bounds: TRect;
+  X, Y: Integer;
+begin
+  Form:= TCustomForm(Sender);
+  if not Windows.GetWindowRect(Form.Handle, Bounds) then
+    Bounds:= Form.BoundsRect;
+  X:= CenterRect.Left + (CenterRect.Width - Bounds.Width) div 2;
+  Y:= CenterRect.Top + (CenterRect.Height - Bounds.Height) div 2;
+  X:= Max(WorkArea.Left, Min(WorkArea.Right - Bounds.Width, X));
+  Y:= Max(WorkArea.Top, Min(WorkArea.Bottom - Bounds.Height, Y));
+  Form.SetBounds(X, Y, Form.Width, Form.Height);
+end;
+
 function TaskDialogIndirectDark(const pTaskConfig: PTASKDIALOGCONFIG; pnButton: PInteger; pnRadioButton: PInteger; pfVerificationFlagChecked: PBOOL): HRESULT; stdcall;
 const
   BTN_USER = $1000;
@@ -1564,6 +1597,9 @@ var
   Button: TDialogButton;
   Buttons: TDialogButtons;
   DlgType: Integer = idDialogInfo;
+  Monitor: TMonitor;
+  OwnerRect: TRect;
+  Placement: TQuestionDialogPlacement;
 begin
   with pTaskConfig^ do
   begin
@@ -1592,8 +1628,31 @@ begin
         Button.Caption:= UTF8Encode(UnicodeString(pButtons[Index].pszButtonText));
       end;
 
-      Result:= DefaultQuestionDialog(UTF8Encode(UnicodeString(pszWindowTitle)),
-                                     UTF8Encode(UnicodeString(pszContent)), DlgType, Buttons, 0);
+      Placement:= nil;
+      try
+        if (hwndParent <> 0) and Windows.IsWindow(hwndParent) then
+        begin
+          Monitor:= Screen.MonitorFromWindow(hwndParent, mdNearest);
+          if Assigned(Monitor) then
+          begin
+            Placement:= TQuestionDialogPlacement.Create;
+            Placement.WorkArea:= Monitor.WorkAreaRect;
+            Placement.CenterRect:= Placement.WorkArea;
+            if (dwFlags and TDF_POSITION_RELATIVE_TO_WINDOW <> 0) and
+               Windows.GetWindowRect(hwndParent, OwnerRect) then
+              Placement.CenterRect:= OwnerRect;
+            Screen.AddHandlerFormAdded(@Placement.FormAdded, True);
+          end;
+        end;
+        Result:= DefaultQuestionDialog(UTF8Encode(UnicodeString(pszWindowTitle)),
+                                       UTF8Encode(UnicodeString(pszContent)), DlgType, Buttons, 0);
+      finally
+        if Assigned(Placement) then
+        begin
+          Screen.RemoveHandlerFormAdded(@Placement.FormAdded);
+          Placement.Free;
+        end;
+      end;
 
       if Assigned(pnButton) then
       begin

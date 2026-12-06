@@ -1781,18 +1781,16 @@ begin
     LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, MDL_CHECKBOX_OUTLINE, AStyle);
 
     // Draw checkbox state
+    if iStateId in [CBS_MIXEDDISABLED, CBS_CHECKEDDISABLED] then
+      LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT]
+    else
+      LCanvas.Font.Color:= SysColor[COLOR_WINDOWTEXT];
     if iStateId in [CBS_MIXEDNORMAL, CBS_MIXEDHOT,
                     CBS_MIXEDPRESSED, CBS_MIXEDDISABLED] then
-    begin
-      LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT];//RGBToColor(120, 120, 120);
-      LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, MDL_CHECKBOX_GRAYED, AStyle);
-    end
+      LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, MDL_CHECKBOX_GRAYED, AStyle)
     else if iStateId in [CBS_CHECKEDNORMAL, CBS_CHECKEDHOT,
                          CBS_CHECKEDPRESSED, CBS_CHECKEDDISABLED] then
-    begin
-      LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT];//RGBToColor(192, 192, 192);
       LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, MDL_CHECKBOX_CHECKED, AStyle);
-    end;
   finally
     LCanvas.Handle:= 0;
     LCanvas.Free;
@@ -1871,7 +1869,10 @@ begin
     if iStateId in [RBS_CHECKEDNORMAL, RBS_CHECKEDHOT,
                     RBS_CHECKEDPRESSED, RBS_CHECKEDDISABLED] then
     begin
-      LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT];//RGBToColor(192, 192, 192);
+      if iStateId = RBS_CHECKEDDISABLED then
+        LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT]
+      else
+        LCanvas.Font.Color:= SysColor[COLOR_WINDOWTEXT];
       LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, MDL_RADIO_CHECKED, AStyle );
     end;
 

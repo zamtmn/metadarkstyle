@@ -1694,8 +1694,14 @@ var
   Buttons: TDialogButtons;
   DlgType: Integer = idDialogInfo;
 begin
+  if pTaskConfig = nil then Exit(E_INVALIDARG);
   with pTaskConfig^ do
   begin
+    if Assigned(pfCallback) or (cButtons = 0) or (dwCommonButtons <> 0) or
+       (cRadioButtons <> 0) or (pszVerificationText <> nil) or (pszFooter <> nil) or
+       (pszMainInstruction <> nil) or (pszExpandedInformation <> nil) then
+      Exit(CommCtrl.TaskDialogIndirect(pTaskConfig, pnButton, pnRadioButton, pfVerificationFlagChecked));
+
     if (pszMainIcon = TD_INFORMATION_ICON) then
       DlgType:= idDialogInfo
     else if (pszMainIcon = TD_WARNING_ICON) then
@@ -1732,6 +1738,8 @@ begin
           pnButton^:= Result - BTN_USER;
         end;
       end;
+      if Assigned(pnRadioButton) then pnRadioButton^:= 0;
+      if Assigned(pfVerificationFlagChecked) then pfVerificationFlagChecked^:= False;
     finally
       Buttons.Free;
     end;

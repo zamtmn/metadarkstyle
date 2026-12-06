@@ -660,7 +660,7 @@ begin
   DC:= GetWindowDC(Window);
   if DC = 0 then Exit;
   try
-    Windows.FrameRect(DC, Bounds, GetSysColorBrushDark(COLOR_ACTIVEBORDER));
+    Windows.FrameRect(DC, Bounds, GetSysColorBrushDark(COLOR_BTNSHADOW));
   finally
     ReleaseDC(Window, DC);
   end;

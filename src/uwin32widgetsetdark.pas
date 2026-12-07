@@ -965,6 +965,32 @@ end;
 
 { TWin32WSCustomComboBoxDark }
 
+function EnableDarkComboList(Window: HWND; out Background: COLORREF): Boolean;
+var
+  Theme: HTHEME;
+  Selection, Text: COLORREF;
+begin
+  Result:= False;
+  if Window = 0 then Exit;
+
+  Theme:= TrampolineOpenThemeData(0, 'DarkMode_DarkTheme::ListBox');
+  if Theme = 0 then Exit;
+  try
+    if (GetThemeColor(Theme, LBCP_BORDER_NOSCROLL, LBPSN_NORMAL, TMT_FILLCOLOR, Background) <> S_OK) or
+       (GetThemeColor(Theme, LBCP_ITEM, LBPSI_SELECTED, TMT_FILLCOLOR, Selection) <> S_OK) or
+       (GetThemeColor(Theme, LBCP_ITEM, LBPSI_SELECTED, TMT_TEXTCOLOR, Text) <> S_OK) then Exit;
+
+    if (Max(GetRValue(Background), Max(GetGValue(Background), GetBValue(Background))) >= 128) or
+       (Max(GetRValue(Selection), Max(GetGValue(Selection), GetBValue(Selection))) >= 128) or
+       (Min(GetRValue(Text), Min(GetGValue(Text), GetBValue(Text))) < 192) then Exit;
+  finally
+    CloseThemeData(Theme);
+  end;
+
+  AllowDarkModeForWindow(Window, True);
+  Result:= SetWindowTheme(Window, 'DarkMode_DarkTheme', nil) = S_OK;
+end;
+
 function ComboBoxWindowProc(Window:HWND; Msg:UINT; wParam:Windows.WPARAM;lparam:Windows.LPARAM;uISubClass : UINT_PTR;dwRefData:DWORD_PTR):LRESULT; stdcall;
 var
   DC: HDC;
@@ -976,6 +1002,12 @@ begin
       ComboBox:= TCustomComboBox(GetWin32WindowInfo(Window)^.WinControl);
       DC:= HDC(wParam);
       SetControlColors(ComboBox, DC);
+      if dwRefData <> CLR_INVALID then
+      begin
+        SetBkColor(DC, COLORREF(dwRefData));
+        SetDCBrushColor(DC, COLORREF(dwRefData));
+        Exit(LResult(GetStockObject(DC_BRUSH)));
+      end;
       Exit(LResult(ComboBox.Brush.Reference.Handle));
     end;
   end;
@@ -986,6 +1018,7 @@ class function TWin32WSCustomComboBoxDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
 var
   Info: TComboboxInfo;
+  Background, PopupColor: COLORREF;
 begin
   if not (csDesigning in AWinControl.ComponentState) then begin
     AWinControl.Color:= SysColor[COLOR_BTNFACE];
@@ -993,16 +1026,25 @@ begin
   end;
 
   Result:= inherited CreateHandle(AWinControl, AParams);
+  if Result = 0 then Exit;
 
   if not (csDesigning in AWinControl.ComponentState) then begin
+    PopupColor:= CLR_INVALID;
     Info.cbSize:= SizeOf(Info);
-    Win32Extra.GetComboBoxInfo(Result, @Info);
-
-    EnableDarkStyle(Info.hwndList);
+    if Win32Extra.GetComboBoxInfo(Result, @Info) and (Info.hwndList <> 0) then
+    begin
+      if EnableDarkComboList(Info.hwndList, Background) then
+      begin
+        if not DrawControl.CustomDrawComboBoxs then
+          PopupColor:= Background;
+      end
+      else
+        EnableDarkStyle(Info.hwndList);
+    end;
 
     AllowDarkModeForWindow(Result, True);
 
-    SetWindowSubclass(Result, @ComboBoxWindowProc, ID_SUB_COMBOBOX, 0);
+    SetWindowSubclass(Result, @ComboBoxWindowProc, ID_SUB_COMBOBOX, PopupColor);
   end;
 end;
 

@@ -2261,9 +2261,50 @@ begin
 end;
 
 
+function DrawNativeButtonIndicator(hTheme: HTHEME; DC: HDC; Part, State: Integer;
+  const Bounds: TRect; ClipRect: PRect): Boolean;
+var
+  ClassName: LPCWSTR;
+  DarkTheme: HTHEME;
+{$IF LCL_FULLVERSION >= 3000000}
+  DPI, MonitorDPI, i: Integer;
+{$ENDIF}
+begin
+  if Assigned(ThemeClass) and ThemeClass.TryGetValue(hTheme, ClassName) and
+     SameText(ClassName, VSCLASS_DARK_BUTTON) then
+    Exit(TrampolineDrawThemeBackground(hTheme, DC, Part, State, Bounds, ClipRect) = S_OK);
+
+{$IF LCL_FULLVERSION >= 3000000}
+  DPI:= Win32Int.GetDpiForWindow(WindowFromDC(DC));
+  if DPI = 0 then
+    for i:= 0 to Screen.MonitorCount - 1 do
+    begin
+      MonitorDPI:= Screen.Monitors[i].PixelsPerInch;
+      if hTheme = Win32Theme.ThemeForPPI[teButton, MonitorDPI] then
+      begin
+        DPI:= MonitorDPI;
+        Break;
+      end;
+    end;
+  if DPI <> 0 then
+    DarkTheme:= Win32Int.OpenThemeDataForDpi(0, VSCLASS_DARK_BUTTON, DPI)
+  else
+{$ENDIF}
+    DarkTheme:= TrampolineOpenThemeData(0, VSCLASS_DARK_BUTTON);
+  if DarkTheme = 0 then Exit(False);
+  try
+    Result:= TrampolineDrawThemeBackground(DarkTheme, DC, Part, State, Bounds, ClipRect) = S_OK;
+  finally
+    CloseThemeData(DarkTheme);
+  end;
+end;
+
 procedure DrawButton(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
   pClipRect: PRECT);
 begin
+  if (iPartId in [BP_CHECKBOX, BP_RADIOBUTTON]) and not DrawControl.CustomDrawCheckBoxRadioButtons and
+     DrawNativeButtonIndicator(hTheme, hdc, iPartId, iStateId, pRect, pClipRect) then Exit;
+
   case iPartId of
     BP_PUSHBUTTON: if DrawControl.CustomDrawPushButtons then
                      DrawPushButton(hTheme, hdc, iPartId, iStateId, pRect, pClipRect)
@@ -2684,6 +2725,7 @@ begin
   for Index:= 0 to High(SysColorBrush) do
     SysColorBrush[Index] := 0;
   SysColor:=Scheme.SysColor;
+  DrawControl.CustomDrawCheckBoxRadioButtons:=Scheme.DrawControl.CustomDrawCheckBoxRadioButtons;
 end;
 
 function WinRegister(ClassName: PWideChar): Boolean;

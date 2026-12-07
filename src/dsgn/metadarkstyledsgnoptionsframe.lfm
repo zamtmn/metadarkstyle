@@ -77,4 +77,35 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     BorderSpacing.Right = 6
     Caption = 'Color scheme'
   end
+  object ButtonIndicatorStyleComboBox: TComboBox
+    AnchorSideLeft.Control = ButtonIndicatorStyleLabel
+    AnchorSideLeft.Side = asrBottom
+    AnchorSideTop.Control = CSComboBox
+    AnchorSideTop.Side = asrBottom
+    AnchorSideRight.Control = Owner
+    AnchorSideRight.Side = asrBottom
+    Left = 277
+    Height = 33
+    Top = 84
+    Width = 197
+    Anchors = [akTop, akLeft, akRight]
+    BorderSpacing.Top = 6
+    BorderSpacing.Right = 6
+    ItemHeight = 25
+    Style = csDropDownList
+    TabOrder = 2
+  end
+  object ButtonIndicatorStyleLabel: TLabel
+    AnchorSideLeft.Control = Owner
+    AnchorSideTop.Control = ButtonIndicatorStyleComboBox
+    AnchorSideTop.Side = asrCenter
+    Left = 6
+    Height = 25
+    Top = 88
+    Width = 265
+    BorderSpacing.Left = 6
+    BorderSpacing.Right = 6
+    Caption = 'Checkbox and radio button style'
+    FocusControl = ButtonIndicatorStyleComboBox
+  end
 end

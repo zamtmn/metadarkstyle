@@ -28,6 +28,10 @@ begin
 end;
 
 procedure SetDarkStyle;
+{$IF DEFINED(MSWINDOWS)}
+var
+  Scheme:TDSColors;
+{$ENDIF}
 begin
  {$IF DEFINED(MSWINDOWS)}
   LoadLResources;
@@ -36,7 +40,12 @@ begin
   MetaDarkStyleDSGNOpt:=TMetaDarkStyleDSGNOptions.Create;
   MetaDarkStyleDSGNOpt.LoadSafe;
   PreferredAppMode:=AppModeOpt2PreferredAppMode(MetaDarkStyleDSGNOpt.AppMode);
-  ApplyMetaDarkStyle(GetScheme(MetaDarkStyleDSGNOpt.ColorScheme));
+  Scheme:=GetScheme(MetaDarkStyleDSGNOpt.ColorScheme);
+  case MetaDarkStyleDSGNOpt.ButtonIndicatorStyle of
+    bisWindows:Scheme.DrawControl.CustomDrawCheckBoxRadioButtons:=False;
+    bisMetaDarkStyle:Scheme.DrawControl.CustomDrawCheckBoxRadioButtons:=True;
+  end;
+  ApplyMetaDarkStyle(Scheme);
  {$ENDIF}
 end;
 

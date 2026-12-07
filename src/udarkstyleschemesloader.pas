@@ -33,6 +33,7 @@ type
           IdCustomDrawPushButtons,
           IdCustomDrawComboBoxs,
           IdCustomDrawTreeViews,
+          IdCustomDrawCheckBoxRadioButtons,
           IdCOLOR_SCROLLBAR,
           IdCOLOR_BACKGROUND,
           IdCOLOR_ACTIVECAPTION,
@@ -79,6 +80,7 @@ const
   'CUSTOMDRAWPUSHBUTTONS',
   'CUSTOMDRAWCOMBOBOXS',
   'CUSTOMDRAWTREEVIEWS',
+  'CUSTOMDRAWCHECKBOXRADIOBUTTONS',
   'COLOR_SCROLLBAR',
   'COLOR_BACKGROUND',
   'COLOR_ACTIVECAPTION',
@@ -364,7 +366,10 @@ begin
     if Ass.Left.Kind=pekIdent then begin
       lid:=Identifer2TIdent(TPrimitiveExpr(Ass.Left).Value);
       case lid of
-                      IdScheme:DSC:=GetPaletteByName(Ass.Right);
+                      IdScheme:begin
+                        DSC:=GetPaletteByName(Ass.Right);
+                        DSC.DrawControl.CustomDrawCheckBoxRadioButtons:=True;
+                      end;
   IdTreeViewExpandSignOverride:SetBoolean(DSC.DrawControl.TreeViewExpandSignOverride,Ass.Right);
      IdTreeViewExpandSignValue:DSC.DrawControl.TreeViewExpandSignValue:=GetTreeViewExpandSignValue(Ass.Right);
         IdCustomDrawScrollbars:SetBoolean(DSC.DrawControl.CustomDrawScrollbars,Ass.Right);
@@ -372,6 +377,7 @@ begin
          IdBorderStyleOverride:SetBoolean(DSC.DrawControl.BorderStyleOverride,Ass.Right);
          IdCustomDrawComboBoxs:SetBoolean(DSC.DrawControl.CustomDrawComboBoxs,Ass.Right);
          IdCustomDrawTreeViews:SetBoolean(DSC.DrawControl.CustomDrawTreeViews,Ass.Right);
+IdCustomDrawCheckBoxRadioButtons:SetBoolean(DSC.DrawControl.CustomDrawCheckBoxRadioButtons,Ass.Right);
 IdTreeViewDisableHideSelection:SetBoolean(DSC.DrawControl.TreeViewDisableHideSelection,Ass.Right);
       else
         Exception.Create(format('Error in line %d (wrong left side)',[Ass.SourceLinenumber]));
@@ -409,6 +415,7 @@ begin
   if ((m as TPasProgram).InputFile<>'')or((m as TPasProgram).OutPutFile<>'') then
     raise Exception.Create('No input/output file needed');
 
+  Result.DrawControl.CustomDrawCheckBoxRadioButtons:=True;
   for pointer(pie) in (m as TPasProgram).InitializationSection.Elements do
    PrepareElement(pie,Result);
 end;

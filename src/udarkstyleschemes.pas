@@ -174,6 +174,8 @@ begin
   DefaultDark.DrawControl.CustomDrawPushButtons:=        False;
   DefaultDark.DrawControl.CustomDrawComboBoxs:=          False;
   DefaultDark.DrawControl.CustomDrawTreeViews:=          False;
+  DefaultDark.DrawControl.CustomDrawCheckBoxRadioButtons:=False;
+  DefaultDark.DrawControl.BoldCheckBoxMark:=True;
 
   DefaultWhite.SysColor[COLOR_SCROLLBAR]:=               GetSysColor(COLOR_SCROLLBAR);
   DefaultWhite.SysColor[COLOR_BACKGROUND]:=              GetSysColor(COLOR_BACKGROUND);

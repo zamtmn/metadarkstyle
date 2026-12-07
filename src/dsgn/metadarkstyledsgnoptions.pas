@@ -18,13 +18,19 @@ resourcestring
   RSamOptAllowDarkName=amOptAllowDarkName;
   RSamOptForceDarkName=amOptForceDarkName;
   RSamOptForceLightName=amOptForceLightName;
+  RSIndicatorScheme='Use color scheme';
+  RSIndicatorWindows='Windows';
+  RSIndicatorMetaDarkStyle='MetaDarkStyle';
 
 type
   TAppModeOpt=(amOptAllowDark,amOptForceDark,amOptForceLight);
+  TButtonIndicatorStyle=(bisScheme,bisWindows,bisMetaDarkStyle);
 
 const
   AppModeOptStr:array[TAppModeOpt] of String=(amOptAllowDarkName,amOptForceDarkName,amOptForceLightName);
   AppModeOptLocalizedStr:array[TAppModeOpt] of String=(RSamOptAllowDarkName,RSamOptForceDarkName,RSamOptForceLightName);
+  ButtonIndicatorStyleNames:array[TButtonIndicatorStyle] of String=(
+    RSIndicatorScheme,RSIndicatorWindows,RSIndicatorMetaDarkStyle);
 
 type
 
@@ -33,13 +39,19 @@ type
     const
       DefaultAppMode:TAppModeOpt=amOptAllowDark;
       DefaultColorScheme:String='Dark';
+      DefaultButtonIndicatorStyle:TButtonIndicatorStyle=bisScheme;
+      DefaultBoldCheckBoxMark:Boolean=True;
     var
       FAppMode:TAppModeOpt;
       FColorScheme:String;
+      FButtonIndicatorStyle:TButtonIndicatorStyle;
+      FBoldCheckBoxMark:Boolean;
       FChangeStamp:Integer;
       FLastSavedChangeStamp:Integer;
     procedure SetAppMode(AValue:TAppModeOpt);
     procedure SetColorScheme(AValue:String);
+    procedure SetButtonIndicatorStyle(AValue:TButtonIndicatorStyle);
+    procedure SetBoldCheckBoxMark(AValue:Boolean);
     function GetModified:Boolean;
     procedure SetModified(AValue: Boolean);
     function Str2AppModeOpt(str:string):TAppModeOpt;
@@ -56,6 +68,8 @@ type
 
     property AppMode:TAppModeOpt read FAppMode write SetAppMode;
     property ColorScheme:String  read FColorScheme write SetColorScheme;
+    property ButtonIndicatorStyle:TButtonIndicatorStyle read FButtonIndicatorStyle write SetButtonIndicatorStyle;
+    property BoldCheckBoxMark:Boolean read FBoldCheckBoxMark write SetBoldCheckBoxMark;
   end;
 
 const
@@ -95,9 +109,25 @@ begin
   IncreaseChangeStamp;
 end;
 
+procedure TMetaDarkStyleDSGNOptions.SetButtonIndicatorStyle(AValue:TButtonIndicatorStyle);
+begin
+  if FButtonIndicatorStyle=AValue then Exit;
+  FButtonIndicatorStyle:=AValue;
+  IncreaseChangeStamp;
+end;
+
+procedure TMetaDarkStyleDSGNOptions.SetBoldCheckBoxMark(AValue:Boolean);
+begin
+  if FBoldCheckBoxMark=AValue then Exit;
+  FBoldCheckBoxMark:=AValue;
+  IncreaseChangeStamp;
+end;
+
 constructor TMetaDarkStyleDSGNOptions.Create;
 begin
   FAppMode:=DefaultAppMode;
+  FButtonIndicatorStyle:=DefaultButtonIndicatorStyle;
+  FBoldCheckBoxMark:=DefaultBoldCheckBoxMark;
   FChangeStamp:=LUInvalidChangeStamp+1;
   FLastSavedChangeStamp:=FChangeStamp;
 end;
@@ -132,6 +162,8 @@ begin
   try
     Cfg.SetDeleteValue('AppMode/Value',AppModeOptStr[AppMode],AppModeOptStr[DefaultAppMode]);
     Cfg.SetDeleteValue('ColorScheme/Value',ColorScheme,DefaultColorScheme);
+    Cfg.SetDeleteValue('ButtonIndicatorStyle/Value',Ord(ButtonIndicatorStyle),Ord(DefaultButtonIndicatorStyle));
+    Cfg.SetDeleteValue('BoldCheckBoxMark/Value',BoldCheckBoxMark,DefaultBoldCheckBoxMark);
   finally
     Cfg.Free;
   end;
@@ -150,11 +182,19 @@ end;
 procedure TMetaDarkStyleDSGNOptions.LoadFromFile(AFilename: String);
 var
   Cfg: TConfigStorage;
+  IndicatorStyle: Integer;
 begin
   Cfg := GetIDEConfigStorage(AFilename,True);
   try
     AppMode:= Str2AppModeOpt(Cfg.GetValue('AppMode/Value',AppModeOptStr[DefaultAppMode]));
     ColorScheme:= Cfg.GetValue('ColorScheme/Value',DefaultColorScheme);
+    BoldCheckBoxMark:= Cfg.GetValue('BoldCheckBoxMark/Value',DefaultBoldCheckBoxMark);
+    IndicatorStyle:= Cfg.GetValue('ButtonIndicatorStyle/Value',Ord(DefaultButtonIndicatorStyle));
+    if (IndicatorStyle >= Ord(Low(TButtonIndicatorStyle))) and
+       (IndicatorStyle <= Ord(High(TButtonIndicatorStyle))) then
+      ButtonIndicatorStyle:= TButtonIndicatorStyle(IndicatorStyle)
+    else
+      ButtonIndicatorStyle:= DefaultButtonIndicatorStyle;
   finally
     Cfg.Free;
   end;

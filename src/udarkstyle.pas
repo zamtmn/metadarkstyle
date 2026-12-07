@@ -45,6 +45,7 @@ procedure ApplyDarkStyle;
 {$ENDIF}
 
 procedure RefreshTitleBarThemeColor(hWnd: HWND);
+procedure SetPopupMenuBorderColor(hWnd: HWND; Color: COLORREF);
 function AllowDarkModeForWindow(hWnd: HWND; allow: bool): bool;
 procedure InitDarkMode;
 
@@ -120,6 +121,14 @@ begin
   end;
 
   DwmSetWindowAttribute(hwnd, dwAttribute, @dark, SizeOf(dark));
+end;
+
+procedure SetPopupMenuBorderColor(hWnd: HWND; Color: COLORREF);
+const
+  DWMWA_BORDER_COLOR = 34;
+begin
+  if (g_buildNumber >= 22000) and Assigned(DwmSetWindowAttribute) then
+    DwmSetWindowAttribute(hWnd, DWMWA_BORDER_COLOR, @Color, SizeOf(Color));
 end;
 
 procedure AllowDarkModeForApp(allow: bool);

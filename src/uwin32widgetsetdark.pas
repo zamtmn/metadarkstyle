@@ -707,6 +707,13 @@ begin
             PaintPopupMenuBorder(Window, HDC(wParam));
           Exit;
         end;
+      WM_WINDOWPOSCHANGED:
+        begin
+          Result:= DefSubclassProc(Window, Msg, wParam, lParam);
+          if PWindowPos(lParam)^.flags and SWP_SHOWWINDOW <> 0 then
+            Windows.RedrawWindow(Window, nil, 0, RDW_INVALIDATE or RDW_FRAME or RDW_NOCHILDREN);
+          Exit;
+        end;
     end;
   Result:= DefSubclassProc(Window, Msg, wParam, lParam);
 end;
@@ -725,7 +732,10 @@ begin
          (PWindowPos(Msg^.lParam)^.flags and SWP_SHOWWINDOW <> 0))) and
        (GetClassNameW(Msg^.hwnd, @ClassName[0], Length(ClassName)) <> 0) and
        (lstrcmpW(@ClassName[0], '#32768') = 0) then
+    begin
+      SetPopupMenuBorderColor(Msg^.hwnd, ColorToRGB(SysColor[COLOR_BTNSHADOW]));
       SetWindowSubclass(Msg^.hwnd, @PopupMenuBorderProc, ID_SUB_POPUPMENU, 0);
+    end;
   end;
   Result:= CallNextHookEx(0, Code, wParam, lParam);
 end;

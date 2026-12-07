@@ -1154,7 +1154,7 @@ var
   OldColor: COLORREF;
 begin
   OldColor:= GetTextColor(hdc);
-  if (hTheme = Win32Theme.Theme[teToolTip]) then
+  if IsTheme(hTheme, teToolTip) then
     OldColor:= SysColor[COLOR_INFOTEXT]
   else if IsTheme(hTheme, teMenu) then begin
     if needMenuGrayText(iPartId, iStateId) then
@@ -1172,6 +1172,40 @@ begin
   SetTextColor(hdc, OldColor);
 
   Result:= S_OK;
+end;
+
+function DrawTooltipBackground(hTheme: HTHEME; DC: HDC; Part, State: Integer;
+  const Bounds: TRect; ClipRect: PRect): HRESULT;
+var
+  Region: HRGN;
+  SavedDC: Integer;
+begin
+  if Part in [TTP_STANDARD, TTP_BALLOON, TTP_BALLOONSTEM] then
+  begin
+    Region:= 0;
+    if GetThemeBackgroundRegion(hTheme, DC, Part, State, Bounds, Region) = S_OK then
+    begin
+      SavedDC:= SaveDC(DC);
+      try
+        if SavedDC <> 0 then
+        begin
+          if ClipRect <> nil then
+            with ClipRect^ do
+              IntersectClipRect(DC, Left, Top, Right, Bottom);
+          if FillRgn(DC, Region, GetSysColorBrushDark(COLOR_INFOBK)) then
+          begin
+            if Part = TTP_STANDARD then
+              FrameRgn(DC, Region, GetSysColorBrushDark(COLOR_BTNSHADOW), 1, 1);
+            Exit(S_OK);
+          end;
+        end;
+      finally
+        if SavedDC <> 0 then RestoreDC(DC, SavedDC);
+        DeleteObject(Region);
+      end;
+    end;
+  end;
+  Result:= TrampolineDrawThemeBackground(hTheme, DC, Part, State, Bounds, ClipRect);
 end;
 
 {
@@ -1290,6 +1324,8 @@ begin
         LCanvas.Free;
       end;
     end;
+  end else if IsTheme(hTheme, teToolTip) then begin
+    Exit(DrawTooltipBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect));
   end else if IsTheme(hTheme, teMenu) then begin
     if iPartId in [MENU_BARBACKGROUND, MENU_BARITEM, MENU_POPUPITEM, MENU_POPUPGUTTER,
                    MENU_POPUPSUBMENU, MENU_POPUPSEPARATOR, MENU_POPUPCHECK,
@@ -2589,6 +2625,8 @@ begin
   if assigned(ThemeClass)then
     if ThemeClass.TryGetValue(hTheme, ClassName) then
     begin
+      if SameText(ClassName, VSCLASS_TOOLTIP) then
+        Exit(DrawTooltipBackground(hTheme, hdc, iPartId, iStateId, pRect, Windows.PRect(pClipRect)));
       Index:= SaveDC(hdc);
       try
         if (SameText(ClassName, VSCLASS_SCROLLBAR))then

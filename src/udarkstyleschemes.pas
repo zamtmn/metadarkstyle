@@ -158,8 +158,8 @@ begin
   DefaultDark.SysColor[COLOR_BTNHIGHLIGHT]:=             RGBToColor(66, 66, 66);
   DefaultDark.SysColor[COLOR_3DDKSHADOW]:=               RGBToColor(20, 20, 20);
   DefaultDark.SysColor[COLOR_3DLIGHT]:=                  RGBToColor(40, 40, 40);
-  DefaultDark.SysColor[COLOR_INFOTEXT]:=                 RGBToColor(53, 53, 53);
-  DefaultDark.SysColor[COLOR_INFOBK]:=                   RGBToColor(245, 245, 245);
+  DefaultDark.SysColor[COLOR_INFOTEXT]:=                 RGBToColor(245, 245, 245);
+  DefaultDark.SysColor[COLOR_INFOBK]:=                   RGBToColor(53, 53, 53);
   DefaultDark.SysColor[COLOR_HOTLIGHT]:=                 RGBToColor(66, 66, 66);
   DefaultDark.SysColor[COLOR_GRADIENTACTIVECAPTION]:=    GetSysColor(COLOR_GRADIENTACTIVECAPTION);
   DefaultDark.SysColor[COLOR_GRADIENTINACTIVECAPTION]:=  GetSysColor(COLOR_GRADIENTINACTIVECAPTION);

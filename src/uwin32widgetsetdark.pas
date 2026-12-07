@@ -660,32 +660,55 @@ var
 
 function GetSysColorBrushDark(nIndex: longint): HBRUSH; stdcall; forward;
 
+function PaintPopupMenuBorder(Window: HWND; DC: HDC): Boolean;
+var
+  Info: Windows.TWindowInfo;
+  SavedDC: Integer;
+begin
+  Info.cbSize:= SizeOf(Info);
+  if (DC = 0) or not Windows.GetWindowInfo(Window, Info) then Exit(False);
+
+  OffsetRect(Info.rcClient, -Info.rcWindow.Left, -Info.rcWindow.Top);
+  OffsetRect(Info.rcWindow, -Info.rcWindow.Left, -Info.rcWindow.Top);
+  SavedDC:= SaveDC(DC);
+  if SavedDC = 0 then Exit(False);
+  try
+    with Info.rcClient do
+      if ExcludeClipRect(DC, Left, Top, Right, Bottom) = ERROR then Exit(False);
+    Result:= (Windows.FillRect(DC, Info.rcWindow, GetSysColorBrushDark(COLOR_MENU)) <> 0) and
+             (Windows.FrameRect(DC, Info.rcWindow, GetSysColorBrushDark(COLOR_BTNSHADOW)) <> 0);
+  finally
+    RestoreDC(DC, SavedDC);
+  end;
+end;
+
 function PopupMenuBorderProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
   lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
 var
   DC: HDC;
-  Info: Windows.TWindowInfo;
 begin
-  Info.cbSize:= SizeOf(Info);
-  if (Msg <> WM_NCPAINT) or not IsDarkModeEnabled or
-     not Windows.GetWindowInfo(Window, Info) then
-    Exit(DefSubclassProc(Window, Msg, wParam, lParam));
-
-  DC:= GetWindowDC(Window);
-  if DC = 0 then
-    Exit(DefSubclassProc(Window, Msg, wParam, lParam));
-
-  OffsetRect(Info.rcClient, -Info.rcWindow.Left, -Info.rcWindow.Top);
-  OffsetRect(Info.rcWindow, -Info.rcWindow.Left, -Info.rcWindow.Top);
-  try
-    with Info.rcClient do
-      ExcludeClipRect(DC, Left, Top, Right, Bottom);
-    Windows.FillRect(DC, Info.rcWindow, GetSysColorBrushDark(COLOR_MENU));
-    Windows.FrameRect(DC, Info.rcWindow, GetSysColorBrushDark(COLOR_BTNSHADOW));
-  finally
-    ReleaseDC(Window, DC);
-  end;
-  Result:= 0;
+  if IsDarkModeEnabled then
+    case Msg of
+      WM_NCPAINT:
+        begin
+          DC:= GetWindowDC(Window);
+          if DC <> 0 then
+            try
+              if PaintPopupMenuBorder(Window, DC) then Exit(0);
+            finally
+              ReleaseDC(Window, DC);
+            end;
+        end;
+      WM_PRINT:
+        begin
+          Result:= DefSubclassProc(Window, Msg, wParam, lParam);
+          if (lParam and PRF_NONCLIENT <> 0) and
+             ((lParam and PRF_CHECKVISIBLE = 0) or IsWindowVisible(Window)) then
+            PaintPopupMenuBorder(Window, HDC(wParam));
+          Exit;
+        end;
+    end;
+  Result:= DefSubclassProc(Window, Msg, wParam, lParam);
 end;
 
 function WatchPopupMenus(Code: Integer; wParam: Windows.WPARAM;

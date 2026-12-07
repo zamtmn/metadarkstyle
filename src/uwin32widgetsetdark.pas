@@ -656,40 +656,88 @@ const
   ID_SUB_POPUPMENU = 8;
 
 var
-  PopupMenuEventHook: THandle;
+  PopupMenuHook: HHOOK;
 
 function GetSysColorBrushDark(nIndex: longint): HBRUSH; stdcall; forward;
+
+function PaintPopupMenuBorder(Window: HWND; DC: HDC): Boolean;
+var
+  Info: Windows.TWindowInfo;
+  SavedDC: Integer;
+begin
+  Info.cbSize:= SizeOf(Info);
+  if (DC = 0) or not Windows.GetWindowInfo(Window, Info) then Exit(False);
+
+  OffsetRect(Info.rcClient, -Info.rcWindow.Left, -Info.rcWindow.Top);
+  OffsetRect(Info.rcWindow, -Info.rcWindow.Left, -Info.rcWindow.Top);
+  SavedDC:= SaveDC(DC);
+  if SavedDC = 0 then Exit(False);
+  try
+    with Info.rcClient do
+      if ExcludeClipRect(DC, Left, Top, Right, Bottom) = ERROR then Exit(False);
+    Result:= (Windows.FillRect(DC, Info.rcWindow, GetSysColorBrushDark(COLOR_MENU)) <> 0) and
+             (Windows.FrameRect(DC, Info.rcWindow, GetSysColorBrushDark(COLOR_BTNSHADOW)) <> 0);
+  finally
+    RestoreDC(DC, SavedDC);
+  end;
+end;
 
 function PopupMenuBorderProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
   lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
 var
   DC: HDC;
-  Bounds: TRect;
 begin
+  if IsDarkModeEnabled then
+    case Msg of
+      WM_NCPAINT:
+        begin
+          DC:= GetWindowDC(Window);
+          if DC <> 0 then
+            try
+              if PaintPopupMenuBorder(Window, DC) then Exit(0);
+            finally
+              ReleaseDC(Window, DC);
+            end;
+        end;
+      WM_PRINT:
+        begin
+          Result:= DefSubclassProc(Window, Msg, wParam, lParam);
+          if (lParam and PRF_NONCLIENT <> 0) and
+             ((lParam and PRF_CHECKVISIBLE = 0) or IsWindowVisible(Window)) then
+            PaintPopupMenuBorder(Window, HDC(wParam));
+          Exit;
+        end;
+      WM_WINDOWPOSCHANGED:
+        begin
+          Result:= DefSubclassProc(Window, Msg, wParam, lParam);
+          if PWindowPos(lParam)^.flags and SWP_SHOWWINDOW <> 0 then
+            Windows.RedrawWindow(Window, nil, 0, RDW_INVALIDATE or RDW_FRAME or RDW_NOCHILDREN);
+          Exit;
+        end;
+    end;
   Result:= DefSubclassProc(Window, Msg, wParam, lParam);
-  if (Msg <> WM_NCPAINT) or not IsDarkModeEnabled then Exit;
-  if not Windows.GetWindowRect(Window, Bounds) then Exit;
-  OffsetRect(Bounds, -Bounds.Left, -Bounds.Top);
-  DC:= GetWindowDC(Window);
-  if DC = 0 then Exit;
-  try
-    Windows.FrameRect(DC, Bounds, GetSysColorBrushDark(COLOR_BTNSHADOW));
-  finally
-    ReleaseDC(Window, DC);
-  end;
 end;
 
-procedure PopupMenuOpened(Hook: THandle; Event: DWORD; Window: HWND; ObjectID,
-  ChildID: LongInt; ThreadID, Time: DWORD); stdcall;
+function WatchPopupMenus(Code: Integer; wParam: Windows.WPARAM;
+  lParam: Windows.LPARAM): LRESULT; stdcall;
 var
+  Msg: PCWPSTRUCT;
   ClassName: array[0..31] of WideChar;
 begin
-  if not IsDarkModeEnabled or (Window = 0) then Exit;
-  if GetClassNameW(Window, @ClassName[0], Length(ClassName)) = 0 then Exit;
-  if (lstrcmpW(@ClassName[0], '#32768') = 0) and
-     (GetWindowLongPtr(Window, GWL_STYLE) and WS_BORDER <> 0) and
-     SetWindowSubclass(Window, @PopupMenuBorderProc, ID_SUB_POPUPMENU, 0) then
-    Windows.RedrawWindow(Window, nil, 0, RDW_INVALIDATE or RDW_FRAME or RDW_UPDATENOW);
+  if (Code = HC_ACTION) and IsDarkModeEnabled then
+  begin
+    Msg:= PCWPSTRUCT(lParam);
+    if ((Msg^.message = WM_CREATE) or
+        ((Msg^.message = WM_WINDOWPOSCHANGING) and
+         (PWindowPos(Msg^.lParam)^.flags and SWP_SHOWWINDOW <> 0))) and
+       (GetClassNameW(Msg^.hwnd, @ClassName[0], Length(ClassName)) <> 0) and
+       (lstrcmpW(@ClassName[0], '#32768') = 0) then
+    begin
+      SetPopupMenuBorderColor(Msg^.hwnd, ColorToRGB(SysColor[COLOR_BTNSHADOW]));
+      SetWindowSubclass(Msg^.hwnd, @PopupMenuBorderProc, ID_SUB_POPUPMENU, 0);
+    end;
+  end;
+  Result:= CallNextHookEx(0, Code, wParam, lParam);
 end;
 
 class procedure TWin32WSPopupMenuDark.Popup(const APopupMenu: TPopupMenu;
@@ -1924,9 +1972,8 @@ begin
   WSMenus.RegisterMenu;
   WSMenus.RegisterPopupMenu;
   RegisterWSComponent(TPopupMenu, TWin32WSPopupMenuDark);
-  if PopupMenuEventHook = 0 then
-    PopupMenuEventHook:= JwaWinUser.SetWinEventHook(EVENT_SYSTEM_MENUPOPUPSTART, EVENT_SYSTEM_MENUPOPUPSTART,
-      0, @PopupMenuOpened, GetCurrentProcessId, GetCurrentThreadId, WINEVENT_OUTOFCONTEXT);
+  if PopupMenuHook = 0 then
+    PopupMenuHook:= SetWindowsHookEx(WH_CALLWNDPROC, @WatchPopupMenus, 0, GetCurrentThreadId);
 
   WSForms.RegisterScrollBox;
   RegisterWSComponent(TScrollBox, TWin32WSScrollBoxDark);
@@ -3062,8 +3109,8 @@ end;
 
 initialization
 finalization
-  if PopupMenuEventHook <> 0 then
-    JwaWinUser.UnhookWinEvent(PopupMenuEventHook);
+  if PopupMenuHook <> 0 then
+    UnhookWindowsHookEx(PopupMenuHook);
   if Assigned(ThemeClass) then
     FreeAndNil(ThemeClass);
 end.

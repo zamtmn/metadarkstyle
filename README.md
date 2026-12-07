@@ -27,13 +27,18 @@ MetaDarkStyle adds dark theme to LCL/QT apps under Windows 10 or later.
 5) Restart the IDE and you should be seeing your IDE in dark mode
 6) For further configuration, go to **Tools > Options > Enviornment > Dark Style**
 
-### Checkbox and radio button style
+### Checkboxes and radio buttons
 
-The built-in **Dark** scheme uses Windows-themed checkbox and radio indicators. Windows supplies their colors. Custom `.darkstylecolors` schemes use MetaDarkStyle indicators and palette colors by default. To choose Windows rendering in a custom scheme, put `CustomDrawCheckBoxRadioButtons:=false;` after the `Scheme` assignment. Apps can also set `DrawControl.CustomDrawCheckBoxRadioButtons` in code.
+The built-in **Dark** scheme uses Windows checkboxes and radio buttons with bold check marks. Custom schemes use MetaDarkStyle controls by default.
 
-The **Dark** scheme uses a bold, antialiased check mark with the Windows checkbox colors where the Windows theme supports it. Set `BoldCheckBoxMark:=false;` in a `.darkstylecolors` scheme or set `DrawControl.BoldCheckBoxMark` in code to choose the regular mark. In the Lazarus IDE, use **Bold checkbox check marks** under **Environment > Dark Style** and restart to apply it.
+In Lazarus, go to **Tools > Options > Environment > Dark Style**. Choose a style under **Checkbox and radio button style**. Uncheck **Bold checkbox check marks** to use the regular Windows mark. Restart Lazarus to apply the changes.
 
-In the Lazarus IDE, choose **Use color scheme**, **Windows**, or **MetaDarkStyle** under **Checkbox and radio button style**, then restart the IDE.
+In a `.darkstylecolors` file, add these settings after `Scheme`:
+
+- `CustomDrawCheckBoxRadioButtons := false;` uses Windows controls.
+- `BoldCheckBoxMark := false;` uses the regular Windows mark.
+
+Applications can set the same options through `DrawControl`.
 
 ## License
 GNU Lesser General Public License as published by the Free Software Foundation either version 2.1

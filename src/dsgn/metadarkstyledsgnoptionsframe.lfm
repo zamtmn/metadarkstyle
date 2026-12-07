@@ -108,4 +108,17 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     Caption = 'Checkbox and radio button style'
     FocusControl = ButtonIndicatorStyleComboBox
   end
+  object BoldCheckBoxMarkCheckBox: TCheckBox
+    AnchorSideLeft.Control = Owner
+    AnchorSideTop.Control = ButtonIndicatorStyleComboBox
+    AnchorSideTop.Side = asrBottom
+    Left = 6
+    Height = 25
+    Top = 123
+    Width = 235
+    BorderSpacing.Left = 6
+    BorderSpacing.Top = 6
+    Caption = 'Bold checkbox check marks'
+    TabOrder = 3
+  end
 end

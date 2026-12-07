@@ -34,6 +34,7 @@ type
           IdCustomDrawComboBoxs,
           IdCustomDrawTreeViews,
           IdCustomDrawCheckBoxRadioButtons,
+          IdBoldCheckBoxMark,
           IdCOLOR_SCROLLBAR,
           IdCOLOR_BACKGROUND,
           IdCOLOR_ACTIVECAPTION,
@@ -81,6 +82,7 @@ const
   'CUSTOMDRAWCOMBOBOXS',
   'CUSTOMDRAWTREEVIEWS',
   'CUSTOMDRAWCHECKBOXRADIOBUTTONS',
+  'BOLDCHECKBOXMARK',
   'COLOR_SCROLLBAR',
   'COLOR_BACKGROUND',
   'COLOR_ACTIVECAPTION',
@@ -378,6 +380,7 @@ begin
          IdCustomDrawComboBoxs:SetBoolean(DSC.DrawControl.CustomDrawComboBoxs,Ass.Right);
          IdCustomDrawTreeViews:SetBoolean(DSC.DrawControl.CustomDrawTreeViews,Ass.Right);
 IdCustomDrawCheckBoxRadioButtons:SetBoolean(DSC.DrawControl.CustomDrawCheckBoxRadioButtons,Ass.Right);
+       IdBoldCheckBoxMark:SetBoolean(DSC.DrawControl.BoldCheckBoxMark,Ass.Right);
 IdTreeViewDisableHideSelection:SetBoolean(DSC.DrawControl.TreeViewDisableHideSelection,Ass.Right);
       else
         Exception.Create(format('Error in line %d (wrong left side)',[Ass.SourceLinenumber]));

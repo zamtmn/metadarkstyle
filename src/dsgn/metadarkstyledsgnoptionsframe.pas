@@ -22,6 +22,7 @@ type
     CSComboBox: TComboBox;
     ButtonIndicatorStyleComboBox: TComboBox;
     ButtonIndicatorStyleLabel: TLabel;
+    BoldCheckBoxMarkCheckBox: TCheckBox;
     Label1: TLabel;
     Label2: TLabel;
   private
@@ -85,6 +86,7 @@ begin
   MetaDarkStyleDSGNOpt.ColorScheme:=CSComboBox.Items[CSComboBox.ItemIndex];
   if ButtonIndicatorStyleComboBox.ItemIndex >= 0 then
     MetaDarkStyleDSGNOpt.ButtonIndicatorStyle:=TButtonIndicatorStyle(ButtonIndicatorStyleComboBox.ItemIndex);
+  MetaDarkStyleDSGNOpt.BoldCheckBoxMark:=BoldCheckBoxMarkCheckBox.Checked;
   if MetaDarkStyleDSGNOpt.Modified then
     MetaDarkStyleDSGNOpt.SaveSafe;
 end;
@@ -96,6 +98,7 @@ var
 begin
   PAMComboBox.ItemIndex:=ord(MetaDarkStyleDSGNOpt.AppMode);
   ButtonIndicatorStyleComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.ButtonIndicatorStyle);
+  BoldCheckBoxMarkCheckBox.Checked:=MetaDarkStyleDSGNOpt.BoldCheckBoxMark;
   SchemeToComboSet('Dark',CSComboBox,0);
   SchemeToComboSet('White',CSComboBox,1);
   if Schemes<>nil then begin

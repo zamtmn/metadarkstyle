@@ -31,6 +31,8 @@ MetaDarkStyle adds dark theme to LCL/QT apps under Windows 10 or later.
 
 The built-in **Dark** scheme uses Windows-themed checkbox and radio indicators. Windows supplies their colors. Custom `.darkstylecolors` schemes use MetaDarkStyle indicators and palette colors by default. To choose Windows rendering in a custom scheme, put `CustomDrawCheckBoxRadioButtons:=false;` after the `Scheme` assignment. Apps can also set `DrawControl.CustomDrawCheckBoxRadioButtons` in code.
 
+The **Dark** scheme uses a bold, antialiased check mark with the Windows checkbox colors where the Windows theme supports it. Set `BoldCheckBoxMark:=false;` in a `.darkstylecolors` scheme or set `DrawControl.BoldCheckBoxMark` in code to choose the regular mark. In the Lazarus IDE, use **Bold checkbox check marks** under **Environment > Dark Style** and restart to apply it.
+
 In the Lazarus IDE, choose **Use color scheme**, **Windows**, or **MetaDarkStyle** under **Checkbox and radio button style**, then restart the IDE.
 
 ## License

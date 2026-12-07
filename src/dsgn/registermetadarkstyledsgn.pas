@@ -45,6 +45,7 @@ begin
     bisWindows:Scheme.DrawControl.CustomDrawCheckBoxRadioButtons:=False;
     bisMetaDarkStyle:Scheme.DrawControl.CustomDrawCheckBoxRadioButtons:=True;
   end;
+  Scheme.DrawControl.BoldCheckBoxMark:=MetaDarkStyleDSGNOpt.BoldCheckBoxMark;
   ApplyMetaDarkStyle(Scheme);
  {$ENDIF}
 end;

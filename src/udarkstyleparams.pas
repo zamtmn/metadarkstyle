@@ -22,6 +22,7 @@ type
     CustomDrawComboBoxs:Boolean;
     CustomDrawTreeViews:Boolean;
     CustomDrawCheckBoxRadioButtons:Boolean;
+    BoldCheckBoxMark:Boolean;
   end;
 
   TDSColors=record

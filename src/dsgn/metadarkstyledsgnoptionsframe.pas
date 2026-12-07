@@ -20,6 +20,9 @@ type
   TDarkStyleDSGNOptionsFrame = class(TAbstractIDEOptionsEditor)
     PAMComboBox: TComboBox;
     CSComboBox: TComboBox;
+    ButtonIndicatorStyleComboBox: TComboBox;
+    ButtonIndicatorStyleLabel: TLabel;
+    BoldCheckBoxMarkCheckBox: TCheckBox;
     Label1: TLabel;
     Label2: TLabel;
   private
@@ -51,11 +54,15 @@ end;
 procedure TDarkStyleDSGNOptionsFrame.Setup({%H-}ADialog: TAbstractOptionsEditorDialog);
 var
   i:TAppModeOpt;
+  Style:TButtonIndicatorStyle;
   itr:TSchemes.TIterator;
 begin
   PAMComboBox.Items.Clear;
   for i:=low(AppModeOptStr) to high(AppModeOptStr) do
     PAMComboBox.Items.Add(AppModeOptLocalizedStr[i]);
+  ButtonIndicatorStyleComboBox.Items.Clear;
+  for Style:=Low(TButtonIndicatorStyle) to High(TButtonIndicatorStyle) do
+    ButtonIndicatorStyleComboBox.Items.Add(ButtonIndicatorStyleNames[Style]);
   CSComboBox.Items.Clear;
   CSComboBox.Items.Add('Dark');
   CSComboBox.Items.Add('White');
@@ -77,6 +84,9 @@ procedure TDarkStyleDSGNOptionsFrame.WriteSettings({%H-}AOptions: TAbstractIDEOp
 begin
   MetaDarkStyleDSGNOpt.AppMode:=TAppModeOpt(PAMComboBox.ItemIndex);
   MetaDarkStyleDSGNOpt.ColorScheme:=CSComboBox.Items[CSComboBox.ItemIndex];
+  if ButtonIndicatorStyleComboBox.ItemIndex >= 0 then
+    MetaDarkStyleDSGNOpt.ButtonIndicatorStyle:=TButtonIndicatorStyle(ButtonIndicatorStyleComboBox.ItemIndex);
+  MetaDarkStyleDSGNOpt.BoldCheckBoxMark:=BoldCheckBoxMarkCheckBox.Checked;
   if MetaDarkStyleDSGNOpt.Modified then
     MetaDarkStyleDSGNOpt.SaveSafe;
 end;
@@ -87,6 +97,8 @@ var
   i:integer;
 begin
   PAMComboBox.ItemIndex:=ord(MetaDarkStyleDSGNOpt.AppMode);
+  ButtonIndicatorStyleComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.ButtonIndicatorStyle);
+  BoldCheckBoxMarkCheckBox.Checked:=MetaDarkStyleDSGNOpt.BoldCheckBoxMark;
   SchemeToComboSet('Dark',CSComboBox,0);
   SchemeToComboSet('White',CSComboBox,1);
   if Schemes<>nil then begin

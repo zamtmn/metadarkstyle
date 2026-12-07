@@ -51,7 +51,7 @@ procedure TryEnforceDarkStyleForCtrl(AWinControl: TWinControl);
 implementation
 
 uses
-  Classes, SysUtils, Win32Int, WSLCLClasses, Forms, Windows, Win32Proc, Menus,
+  Types, JwaWinUser, Classes, SysUtils, Win32Int, WSLCLClasses, Forms, Windows, Win32Proc, Menus,
   LCLType, Win32WSComCtrls, ComCtrls, LMessages, Win32WSStdCtrls,
   WSStdCtrls, Win32WSControls, StdCtrls, WSControls, Graphics, Themes, LazUTF8,
   UxTheme, Win32Themes, ExtCtrls, WSMenus, JwaWinGDI, FPImage, Math, uDarkStyle,
@@ -1202,7 +1202,7 @@ var
   OldColor: COLORREF;
 begin
   OldColor:= GetTextColor(hdc);
-  if (hTheme = Win32Theme.Theme[teToolTip]) then
+  if IsTheme(hTheme, teToolTip) then
     OldColor:= SysColor[COLOR_INFOTEXT]
   else if IsTheme(hTheme, teMenu) then begin
     if needMenuGrayText(iPartId, iStateId) then
@@ -1220,6 +1220,40 @@ begin
   SetTextColor(hdc, OldColor);
 
   Result:= S_OK;
+end;
+
+function DrawTooltipBackground(hTheme: HTHEME; DC: HDC; Part, State: Integer;
+  const Bounds: TRect; ClipRect: PRect): HRESULT;
+var
+  Region: HRGN;
+  SavedDC: Integer;
+begin
+  if Part in [TTP_STANDARD, TTP_BALLOON, TTP_BALLOONSTEM] then
+  begin
+    Region:= 0;
+    if GetThemeBackgroundRegion(hTheme, DC, Part, State, Bounds, Region) = S_OK then
+    begin
+      SavedDC:= SaveDC(DC);
+      try
+        if SavedDC <> 0 then
+        begin
+          if ClipRect <> nil then
+            with ClipRect^ do
+              IntersectClipRect(DC, Left, Top, Right, Bottom);
+          if FillRgn(DC, Region, GetSysColorBrushDark(COLOR_INFOBK)) then
+          begin
+            if Part = TTP_STANDARD then
+              FrameRgn(DC, Region, GetSysColorBrushDark(COLOR_BTNSHADOW), 1, 1);
+            Exit(S_OK);
+          end;
+        end;
+      finally
+        if SavedDC <> 0 then RestoreDC(DC, SavedDC);
+        DeleteObject(Region);
+      end;
+    end;
+  end;
+  Result:= TrampolineDrawThemeBackground(hTheme, DC, Part, State, Bounds, ClipRect);
 end;
 
 {
@@ -1338,6 +1372,8 @@ begin
         LCanvas.Free;
       end;
     end;
+  end else if IsTheme(hTheme, teToolTip) then begin
+    Exit(DrawTooltipBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect));
   end else if IsTheme(hTheme, teMenu) then begin
     if iPartId in [MENU_BARBACKGROUND, MENU_BARITEM, MENU_POPUPITEM, MENU_POPUPGUTTER,
                    MENU_POPUPSUBMENU, MENU_POPUPSEPARATOR, MENU_POPUPCHECK,
@@ -2308,9 +2344,154 @@ begin
 end;
 
 
+procedure DrawNativeCheckBoxMark(Theme: HTHEME; DC: HDC; State: Integer;
+  const Bounds: TRect; ClipRect: PRect);
+var
+  Image: Graphics.TBitmap;
+  ImageDC: HDC;
+  ImageBounds, Interior, PaintBounds: TRect;
+  Size, MarkLeft, MarkTop, Radius, Coverage: Double;
+  Width, Height, Inset, X, Y, SavedDC: Integer;
+  Fill, Ink, Pixel: COLORREF;
+
+  function Contrast(Color: COLORREF): Integer;
+  begin
+    Result:= Abs(Integer(GetRValue(Color)) - GetRValue(Fill)) +
+             Abs(Integer(GetGValue(Color)) - GetGValue(Fill)) +
+             Abs(Integer(GetBValue(Color)) - GetBValue(Fill));
+  end;
+
+  function SegmentDistanceSquared(PX, PY, AX, AY, BX, BY: Double): Double;
+  var
+    DX, DY, Position: Double;
+  begin
+    DX:= BX - AX;
+    DY:= BY - AY;
+    Position:= EnsureRange(((PX - AX) * DX + (PY - AY) * DY) / (Sqr(DX) + Sqr(DY)), 0.0, 1.0);
+    Result:= Sqr(PX - AX - Position * DX) + Sqr(PY - AY - Position * DY);
+  end;
+
+  function MarkCoverage(PX, PY: Double): Double;
+  var
+    Distance: Double;
+  begin
+    PX:= (PX - MarkLeft) / Size;
+    PY:= (PY - MarkTop) / Size;
+    Distance:= Sqrt(Min(SegmentDistanceSquared(PX, PY, 0.27, 0.55, 0.39, 0.68),
+                        SegmentDistanceSquared(PX, PY, 0.39, 0.68, 0.74, 0.33))) * Size;
+    Result:= EnsureRange(Radius + 0.5 - Distance, 0.0, 1.0);
+  end;
+
+begin
+  Width:= Bounds.Right - Bounds.Left;
+  Height:= Bounds.Bottom - Bounds.Top;
+  if Min(Width, Height) < 9 then Exit;
+  Inset:= Max(2, Min(Width, Height) div 5);
+  ImageBounds:= Types.Rect(0, 0, Width, Height);
+  Interior:= Types.Rect(Inset, Inset, Width - Inset, Height - Inset);
+  PaintBounds:= Bounds;
+  if (ClipRect <> nil) and not Windows.IntersectRect(PaintBounds, PaintBounds, ClipRect^) then Exit;
+
+  Image:= Graphics.TBitmap.Create;
+  try
+    Image.PixelFormat:= pf32bit;
+    Image.SetSize(Width, Height);
+    ImageDC:= Image.Canvas.Handle;
+    if TrampolineDrawThemeBackground(Theme, ImageDC, BP_CHECKBOX, State, ImageBounds, nil) <> S_OK then Exit;
+    Fill:= GetPixel(ImageDC, Width div 2, Interior.Top);
+    if (Fill = CLR_INVALID) or (Fill <> GetPixel(ImageDC, Width div 2, Interior.Bottom - 1)) or
+       (Fill <> GetPixel(ImageDC, Interior.Left, Height div 2)) or
+       (Fill <> GetPixel(ImageDC, Interior.Right - 1, Height div 2)) then Exit;
+
+    Ink:= Fill;
+    for Y:= Interior.Top to Interior.Bottom - 1 do
+      for X:= Interior.Left to Interior.Right - 1 do
+      begin
+        Pixel:= GetPixel(ImageDC, X, Y);
+        if (Pixel <> CLR_INVALID) and (Contrast(Pixel) > Contrast(Ink)) then
+          Ink:= Pixel;
+      end;
+    if Ink = Fill then Exit;
+
+    SavedDC:= SaveDC(DC);
+    if SavedDC = 0 then Exit;
+    try
+      IntersectClipRect(DC, PaintBounds.Left, PaintBounds.Top, PaintBounds.Right, PaintBounds.Bottom);
+      Size:= Min(Width, Height);
+      MarkLeft:= (Width - Size) / 2;
+      MarkTop:= (Height - Size) / 2;
+      Radius:= Size * 0.075;
+      for Y:= Interior.Top to Interior.Bottom - 1 do
+        for X:= Interior.Left to Interior.Right - 1 do
+        begin
+          Coverage:= MarkCoverage(X + 0.5, Y + 0.5);
+          Pixel:= RGB(Round(GetRValue(Fill) + (Integer(GetRValue(Ink)) - GetRValue(Fill)) * Coverage),
+                      Round(GetGValue(Fill) + (Integer(GetGValue(Ink)) - GetGValue(Fill)) * Coverage),
+                      Round(GetBValue(Fill) + (Integer(GetBValue(Ink)) - GetBValue(Fill)) * Coverage));
+          SetPixelV(DC, Bounds.Left + X, Bounds.Top + Y, Pixel);
+        end;
+    finally
+      RestoreDC(DC, SavedDC);
+    end;
+  finally
+    Image.Free;
+  end;
+end;
+
+
+function DrawNativeButtonIndicator(hTheme: HTHEME; DC: HDC; Part, State: Integer;
+  const Bounds: TRect; ClipRect: PRect): Boolean;
+var
+  ClassName: LPCWSTR;
+  DarkTheme: HTHEME;
+{$IF LCL_FULLVERSION >= 3000000}
+  DPI, MonitorDPI, i: Integer;
+{$ENDIF}
+
+  function DrawIndicator(Theme: HTHEME): Boolean;
+  begin
+    Result:= TrampolineDrawThemeBackground(Theme, DC, Part, State, Bounds, ClipRect) = S_OK;
+    if Result and DrawControl.BoldCheckBoxMark and (Part = BP_CHECKBOX) and
+       (State in [CBS_CHECKEDNORMAL, CBS_CHECKEDHOT, CBS_CHECKEDPRESSED, CBS_CHECKEDDISABLED]) then
+      DrawNativeCheckBoxMark(Theme, DC, State, Bounds, ClipRect);
+  end;
+
+begin
+  if Assigned(ThemeClass) and ThemeClass.TryGetValue(hTheme, ClassName) and
+     SameText(ClassName, VSCLASS_DARK_BUTTON) then
+    Exit(DrawIndicator(hTheme));
+
+{$IF LCL_FULLVERSION >= 3000000}
+  DPI:= Win32Int.GetDpiForWindow(WindowFromDC(DC));
+  if DPI = 0 then
+    for i:= 0 to Screen.MonitorCount - 1 do
+    begin
+      MonitorDPI:= Screen.Monitors[i].PixelsPerInch;
+      if hTheme = Win32Theme.ThemeForPPI[teButton, MonitorDPI] then
+      begin
+        DPI:= MonitorDPI;
+        Break;
+      end;
+    end;
+  if DPI <> 0 then
+    DarkTheme:= Win32Int.OpenThemeDataForDpi(0, VSCLASS_DARK_BUTTON, DPI)
+  else
+{$ENDIF}
+    DarkTheme:= TrampolineOpenThemeData(0, VSCLASS_DARK_BUTTON);
+  if DarkTheme = 0 then Exit(False);
+  try
+    Result:= DrawIndicator(DarkTheme);
+  finally
+    CloseThemeData(DarkTheme);
+  end;
+end;
+
 procedure DrawButton(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
   pClipRect: PRECT);
 begin
+  if (iPartId in [BP_CHECKBOX, BP_RADIOBUTTON]) and not DrawControl.CustomDrawCheckBoxRadioButtons and
+     DrawNativeButtonIndicator(hTheme, hdc, iPartId, iStateId, pRect, pClipRect) then Exit;
+
   case iPartId of
     BP_PUSHBUTTON: if DrawControl.CustomDrawPushButtons then
                      DrawPushButton(hTheme, hdc, iPartId, iStateId, pRect, pClipRect)
@@ -2636,6 +2817,8 @@ begin
   if assigned(ThemeClass)then
     if ThemeClass.TryGetValue(hTheme, ClassName) then
     begin
+      if SameText(ClassName, VSCLASS_TOOLTIP) then
+        Exit(DrawTooltipBackground(hTheme, hdc, iPartId, iStateId, pRect, Windows.PRect(pClipRect)));
       Index:= SaveDC(hdc);
       try
         if (SameText(ClassName, VSCLASS_SCROLLBAR))then
@@ -2731,6 +2914,8 @@ begin
   for Index:= 0 to High(SysColorBrush) do
     SysColorBrush[Index] := 0;
   SysColor:=Scheme.SysColor;
+  DrawControl.CustomDrawCheckBoxRadioButtons:=Scheme.DrawControl.CustomDrawCheckBoxRadioButtons;
+  DrawControl.BoldCheckBoxMark:=Scheme.DrawControl.BoldCheckBoxMark;
 end;
 
 function WinRegister(ClassName: PWideChar): Boolean;

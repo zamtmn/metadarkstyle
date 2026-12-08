@@ -233,6 +233,9 @@ var
   NativeDrawEdge: function(DC: HDC; var Bounds: TRect; Edge, Flags: UINT): BOOL; stdcall;
   NativeGetSysColor: function(Index: Integer): DWORD; stdcall;
   NativeGetSysColorBrush: function(Index: Integer): HBRUSH; stdcall;
+  NativeSelectObject: function(DC: HDC; Obj: HGDIOBJ): HGDIOBJ; stdcall;
+  NativeFillRect: function(DC: HDC; const Bounds: TRect; Brush: HBRUSH): Integer; stdcall;
+  NativeFrameRect: function(DC: HDC; const Bounds: TRect; Brush: HBRUSH): Integer; stdcall;
 
 threadvar
   PaintingLightDesigner: Boolean;
@@ -256,6 +259,32 @@ begin
   Result:= False;
 end;
 
+function LightSystemBrush(Brush: HBRUSH): HBRUSH;
+var
+  Index: Integer;
+begin
+  if PaintingLightDesigner and (Brush <> 0) then
+    for Index:= Low(SysColorBrush) to High(SysColorBrush) do
+      if Brush = SysColorBrush[Index] then
+        Exit(NativeGetSysColorBrush(Index));
+  Result:= Brush;
+end;
+
+function SelectObjectForPaint(DC: HDC; Obj: HGDIOBJ): HGDIOBJ; stdcall;
+begin
+  Result:= NativeSelectObject(DC, LightSystemBrush(Obj));
+end;
+
+function FillRectForPaint(DC: HDC; const Bounds: TRect; Brush: HBRUSH): Integer; stdcall;
+begin
+  Result:= NativeFillRect(DC, Bounds, LightSystemBrush(Brush));
+end;
+
+function FrameRectForPaint(DC: HDC; const Bounds: TRect; Brush: HBRUSH): Integer; stdcall;
+begin
+  Result:= NativeFrameRect(DC, Bounds, LightSystemBrush(Brush));
+end;
+
 function LightDesignerWindowProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
   lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
 var
@@ -267,6 +296,8 @@ begin
     if Msg = WM_NCDESTROY then
       RemoveWindowSubclass(Window, @uWin32WidgetSetDark.LightDesignerWindowProc, uISubClass);
     Result:= DefSubclassProc(Window, Msg, wParam, lParam);
+    if (Msg >= WM_CTLCOLORMSGBOX) and (Msg <= WM_CTLCOLORSTATIC) then
+      Result:= LightSystemBrush(HBRUSH(Result));
   finally
     PaintingLightDesigner:= WasLight;
   end;
@@ -1879,7 +1910,6 @@ end;
 }
 function GetSysColorBrushDark(nIndex: longint): HBRUSH; stdcall;
 begin
-  if PaintingLightDesigner then Exit(NativeGetSysColorBrush(nIndex));
   if (nIndex >= 0) and (nIndex <= COLOR_ENDCOLORS) then
   begin
     if (SysColorBrush[nIndex] = 0) then
@@ -3317,6 +3347,20 @@ var
   hModule, hUxTheme: THandle;
   pLibrary, pFunction: PPointer;
   pImpDesc: PIMAGE_DELAYLOAD_DESCRIPTOR;
+
+  procedure HookBrushDrawing(NativeProc, ImportProc, PaintProc: Pointer);
+  var
+    Entry: PPointer;
+  begin
+    Entry:= nil;
+    if Assigned(pLibrary) then
+      Entry:= FindImportFunction(pLibrary, NativeProc);
+    if not Assigned(Entry) then
+      Entry:= FindIATEntry(ImportProc);
+    if Assigned(Entry) then
+      ReplaceImportFunction(Entry, PaintProc);
+  end;
+
 begin
   if not IsDarkModeEnabled then
     Exit;
@@ -3356,6 +3400,13 @@ begin
 
   // Override several system functions
   pLibrary:= FindImportLibrary(MainInstance, user32);
+  if LightFormDesigner then
+  begin
+    Pointer(NativeFillRect):= GetProcAddress(hModule, 'FillRect');
+    Pointer(NativeFrameRect):= GetProcAddress(hModule, 'FrameRect');
+    HookBrushDrawing(Pointer(NativeFillRect), @Windows.FillRect, @FillRectForPaint);
+    HookBrushDrawing(Pointer(NativeFrameRect), @Windows.FrameRect, @FrameRectForPaint);
+  end;
   if Assigned(pLibrary) then
   begin
     hModule:= GetModuleHandle(user32);
@@ -3411,6 +3462,11 @@ begin
   end;
 
   pLibrary:= FindImportLibrary(MainInstance, gdi32);
+  if LightFormDesigner then
+  begin
+    Pointer(NativeSelectObject):= GetProcAddress(GetModuleHandle(gdi32), 'SelectObject');
+    HookBrushDrawing(Pointer(NativeSelectObject), @Windows.SelectObject, @SelectObjectForPaint);
+  end;
   if Assigned(pLibrary) then
   begin
     hModule:= GetModuleHandle(gdi32);

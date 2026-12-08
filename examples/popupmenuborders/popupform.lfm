@@ -1,0 +1,60 @@
+object MainForm: TMainForm
+  Left = 120
+  Top = 120
+  Width = 380
+  Height = 142
+  Caption = 'Popup menu borders'
+  Menu = MenuBar
+  PopupMenu = ContextMenu
+  object StyleLabel: TLabel
+    Left = 12
+    Height = 15
+    Top = 18
+    Width = 98
+    Caption = 'Popup menu border'
+    FocusControl = StyleList
+  end
+  object StyleList: TComboBox
+    Left = 130
+    Height = 23
+    Top = 14
+    Width = 220
+    ItemIndex = 0
+    Items.Strings = (
+      'Palette'
+      'Native'
+      'None'
+    )
+    Style = csDropDownList
+    OnChange = StyleListChange
+    TabOrder = 0
+  end
+  object MenuBar: TMainMenu
+    object HelpMenu: TMenuItem
+      Caption = '&Help'
+      object HelpTopics: TMenuItem
+        Caption = 'Help topics'
+      end
+      object MoreMenu: TMenuItem
+        Caption = 'More'
+        object AdvancedMenu: TMenuItem
+          Caption = 'Advanced'
+          object DiagnosticsItem: TMenuItem
+            Caption = 'Diagnostics'
+          end
+        end
+        object AboutItem: TMenuItem
+          Caption = 'About'
+        end
+      end
+    end
+  end
+  object ContextMenu: TPopupMenu
+    object ContextOpen: TMenuItem
+      Caption = 'Open'
+    end
+    object ContextClose: TMenuItem
+      Caption = 'Close'
+    end
+  end
+end

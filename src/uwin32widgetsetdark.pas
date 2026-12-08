@@ -622,6 +622,16 @@ begin
     Result:= cbrsNative;
 end;
 
+function BorderColorIndex(Focused, Enabled: Boolean): Integer;
+begin
+  if not Enabled then
+    Result:= COLOR_BTNSHADOW
+  else if Focused then
+    Result:= COLOR_HIGHLIGHT
+  else
+    Result:= COLOR_ACTIVEBORDER;
+end;
+
 { TWin32WSScrollBoxDark }
 
 class function TWin32WSScrollBoxDark.CreateHandle(
@@ -770,7 +780,7 @@ begin
       with TCustomGridAccess(AWinControl) do
         if Flat and (BorderStyle = bsSingle) then
           case DrawControl.ControlBorderStyle of
-            cbrsPalette: BorderColor:= clGrayText;
+            cbrsPalette: BorderColor:= clActiveBorder;
             cbrsNone: BorderStyle:= bsNone;
           end;
   end;
@@ -1237,7 +1247,7 @@ function InterceptOpenThemeData(hwnd: hwnd; pszClassList: LPCWSTR): hTheme; stdc
 procedure DrawButton(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: PRECT); forward;
 procedure DrawEdit(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: PRECT); forward;
 procedure DrawReBar(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: PRECT); forward;
-procedure DrawTreeView(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: PRECT); forward;
+procedure DrawTreeSelection(DC: HDC; State: Integer; const Bounds: TRect; ClipRect: PRECT); forward;
 
 
 {
@@ -1260,6 +1270,15 @@ begin
       if hTheme = Win32Theme.ThemeForPPI[Element, Screen.Monitors[i].PixelsPerInch] then
         Exit(True);
   {$ENDIF}
+end;
+
+function IsPaletteTreeSelection(Theme: HTHEME; Part, State: Integer): Boolean;
+begin
+  Result:= (Part = TVP_TREEITEM) and
+    ((State = TREIS_SELECTEDNOTFOCUS) or
+     ((State = TREIS_SELECTED) and
+      (DrawControl.CustomDrawTreeViews or DrawControl.TreeViewDisableHideSelection))) and
+    IsTheme(Theme, teTreeview);
 end;
 
 {
@@ -1287,7 +1306,12 @@ begin
       OldColor:= SysColor[COLOR_GRAYTEXT]
     else
       OldColor:= SysColor[COLOR_BTNTEXT]
-  end else
+  end
+  else if (iPartId = EP_EDITTEXT) and (iStateId = ETS_CUEBANNER) and IsTheme(hTheme, teEdit) then
+    OldColor:= SysColor[COLOR_GRAYTEXT]
+  else if IsPaletteTreeSelection(hTheme, iPartId, iStateId) then
+    OldColor:= SysColor[COLOR_HIGHLIGHTTEXT]
+  else
     OldColor:= SysColor[COLOR_BTNTEXT];
 
   OldColor:= SetTextColor(hdc, OldColor);
@@ -1359,99 +1383,44 @@ var
 begin
   if (hTheme = Win32Theme.Theme[teScrollBar]) then begin
 
-  end else if (hTheme = Win32Theme.Theme[teHeader]) then begin
-    if iPartId in [HP_HEADERITEM, HP_HEADERITEMRIGHT] then
-    begin
-      LCanvas:= TCanvas.Create;
-      try
-        LCanvas.Handle:= hdc;
-        AColor:= SysColor[COLOR_BTNFACE];
-
-        if iStateId in [HIS_HOT, HIS_SORTEDHOT, HIS_ICONHOT, HIS_ICONSORTEDHOT] then
-          FillGradient(hdc, Lighter(AColor, 174), Lighter(AColor, 166), pRect, GRADIENT_FILL_RECT_V)
-        else
-          FillGradient(hdc, Lighter(AColor, 124), Lighter(AColor, 116), pRect, GRADIENT_FILL_RECT_V);
-
-        if (iPartId <> HP_HEADERITEMRIGHT) then
+  end else if IsTheme(hTheme, teHeader) or IsTheme(hTheme, teListView) then begin
+    LCanvas:= TCanvas.Create;
+    try
+      LCanvas.Handle:= hdc;
+      AColor:= SysColor[COLOR_BTNFACE];
+      case iPartId of
+        HP_HEADERITEM, HP_HEADERITEMLEFT, HP_HEADERITEMRIGHT:
         begin
-          LCanvas.Pen.Color:= Lighter(AColor, 104);
-          LCanvas.Line(pRect.Right-1, pRect.Top, pRect.Right-1, pRect.Bottom);
+          if iStateId in [HIS_HOT, HIS_SORTEDHOT, HIS_ICONHOT, HIS_ICONSORTEDHOT] then
+            FillGradient(hdc, Lighter(AColor, 174), Lighter(AColor, 166), pRect, GRADIENT_FILL_RECT_V)
+          else
+            FillGradient(hdc, Lighter(AColor, 124), Lighter(AColor, 116), pRect, GRADIENT_FILL_RECT_V);
 
-          LCanvas.Pen.Color:= Lighter(AColor, 158);
-          LCanvas.Line(pRect.Right - 2, pRect.Top, pRect.Right - 2, pRect.Bottom);
+          LCanvas.Pen.Color:= SysColor[COLOR_BTNSHADOW];
+          if iPartId <> HP_HEADERITEMRIGHT then
+            LCanvas.Line(pRect.Right - 1, pRect.Top, pRect.Right - 1, pRect.Bottom);
+          LCanvas.Line(pRect.Left, pRect.Bottom - 1, pRect.Right, pRect.Bottom - 1);
         end;
-        // Top line
-        LCanvas.Pen.Color:= Lighter(AColor, 164);
-        LCanvas.Line(pRect.Left, pRect.Top, pRect.Right, pRect.Top);
-        // Bottom line
-        LCanvas.Pen.Color:= Darker(AColor, 140);
-        LCanvas.Line(pRect.Left, pRect.Bottom - 1, pRect.Right, pRect.Bottom - 1);
-      finally
-        LCanvas.Handle:= 0;
-        LCanvas.Free;
-      end;
-    end;
-  end else if (hTheme = Win32Theme.Theme[teListView]) then begin
-    if iPartId in [HP_HEADERITEM, HP_HEADERITEMRIGHT] then
-    begin
-      LCanvas:= TCanvas.Create;
-      try
-        LCanvas.Handle:= hdc;
-        AColor:= {RGBToColor(95, 95, 95);} SysColor[COLOR_BTNFACE];
-
-        if iStateId in [HIS_HOT, HIS_SORTEDHOT, HIS_ICONHOT, HIS_ICONSORTEDHOT] then
-          FillGradient(hdc, Lighter(AColor, 174), Lighter(AColor, 166), pRect, GRADIENT_FILL_RECT_V)
-        else
-          FillGradient(hdc, Lighter(AColor, 124), Lighter(AColor, 116), pRect, GRADIENT_FILL_RECT_V);
-
-        if (iPartId <> HP_HEADERITEMRIGHT) then
+        0:
+          FillGradient(hdc, Lighter(AColor, 102), Lighter(AColor, 94), pRect, GRADIENT_FILL_RECT_V);
+        HP_HEADERSORTARROW:
         begin
-          LCanvas.Pen.Color:= Lighter(AColor, 101);
-          LCanvas.Line(pRect.Right - 1, pRect.Top, pRect.Right - 1, pRect.Bottom);
-
-          LCanvas.Pen.Color:= Lighter(AColor, 131);
-          LCanvas.Line(pRect.Right - 2, pRect.Top, pRect.Right - 2, pRect.Bottom);
+          LCanvas.Pen.Color:= SysColor[COLOR_BTNTEXT];
+          if iStateId = HSAS_SORTEDUP then
+          begin
+            LCanvas.Line(pRect.Left + 3, 4, pRect.Left + 7, 0);
+            LCanvas.Line(pRect.Left + 6, 1, pRect.Left + 10, 5);
+          end
+          else if iStateId = HSAS_SORTEDDOWN then
+          begin
+            LCanvas.Line(pRect.Left + 3, 1, pRect.Left + 7, 5);
+            LCanvas.Line(pRect.Left + 6, 4, pRect.Left + 10, 0);
+          end;
         end;
-        // Top line
-        LCanvas.Pen.Color:= Lighter(AColor, 131);
-        LCanvas.Line(pRect.Left, pRect.Top, pRect.Right, pRect.Top);
-        // Bottom line
-        LCanvas.Pen.Color:= Darker(AColor, 140);
-        LCanvas.Line(pRect.Left, pRect.Bottom - 1, pRect.Right, pRect.Bottom - 1);
-      finally
-        LCanvas.Handle:= 0;
-        LCanvas.Free;
       end;
-    end else
-    if (iPartId = 0) then begin   // The unpainted area of the header after the rightmost column
-      LCanvas:= TCanvas.Create;
-      try
-        LCanvas.Handle:= hdc;
-        AColor:=SysColor[COLOR_BTNFACE];
-        //FillGradient(hdc, Lighter(AColor, 124), Lighter(AColor, 116), pRect, GRADIENT_FILL_RECT_V);
-        FillGradient(hdc, Lighter(AColor, 102), Lighter(AColor, 94), pRect, GRADIENT_FILL_RECT_V);
-      finally
-        LCanvas.Handle:= 0;
-        LCanvas.Free;
-      end;
-    end else
-    if (iPartId = HP_HEADERSORTARROW) then begin  // This applies to the current sort column
-      LCanvas:= TCanvas.Create;
-      try
-        LCanvas.Handle:= hdc;
-        LCanvas.Pen.Color:=RGBToColor(202, 202, 202);
-        if iStateId = HSAS_SORTEDUP then begin;     // iStateId transports the SortDirection
-            LCanvas.Line(pRect.Left+3, 4, pRect.Left+7, 0);
-            LCanvas.Line(pRect.Left+6, 1, pRect.Left+10, 5);
-        end
-        else if iStateId = HSAS_SORTEDDOWN then begin;
-            LCanvas.Line(pRect.Left+3, 1, pRect.Left+7, 5);
-            LCanvas.Line(pRect.Left+6, 4, pRect.Left+10, 0);
-        end;
-      finally
-        LCanvas.Handle:= 0;
-        LCanvas.Free;
-      end;
+    finally
+      LCanvas.Handle:= 0;
+      LCanvas.Free;
     end;
   end else if IsTheme(hTheme, teToolTip) then begin
     Exit(DrawTooltipBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect));
@@ -1614,7 +1583,7 @@ begin
     end;
   end else if IsTheme(hTheme, teButton) then
     DrawButton(hTheme, hdc, iPartId, iStateId, pRect, pClipRect)
-  else if (hTheme = Win32Theme.Theme[teEdit]) then
+  else if IsTheme(hTheme, teEdit) then
     DrawEdit(hTheme,hdc,iPartId,iStateId,pRect,pClipRect)
   else if (hTheme = Win32Theme.Theme[teRebar]) then
     DrawRebar(hTheme,hdc,iPartId,iStateId,pRect,pClipRect)
@@ -1622,12 +1591,10 @@ begin
           (DrawControl.ControlBorderStyle <> cbrsDefault) and IsTheme(hTheme, teTab) then
     Exit(DrawTabBackground(0, hdc, iPartId, iStateId, pRect, pClipRect))
 
-  else if (hTheme = Win32Theme.Theme[teTreeview]) and DrawControl.CustomDrawTreeViews then
-    DrawTreeView(hTheme,hdc,iPartId,iStateId,pRect,pClipRect)
+  else if IsPaletteTreeSelection(hTheme, iPartId, iStateId) then
+    DrawTreeSelection(hdc, iStateId, pRect, pClipRect)
   else
-    TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
-  exit(S_OK);
-  TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
+    Exit(TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect));
   Result:= S_OK;
 end;
 
@@ -1777,15 +1744,17 @@ var
   DC: HDC;
   Bounds: TRect;
   Info: Windows.TWindowInfo;
-  BorderX, BorderY, BorderColor, FillColor: Integer;
+  BorderX, BorderY, BorderColor, FillColor, DCState: Integer;
 begin
   Result:= DefSubclassProc(Window, Msg, wParam, lParam);
   case Msg of
     WM_SETFOCUS, WM_KILLFOCUS, WM_ENABLE:
       if dwRefData = Ord(cbpEdit) then
         Windows.RedrawWindow(Window, nil, 0, RDW_INVALIDATE or RDW_FRAME);
-    WM_NCPAINT:
+    WM_NCPAINT, WM_PRINT:
       begin
+        if (Msg = WM_PRINT) and ((lParam and PRF_NONCLIENT = 0) or
+          ((lParam and PRF_CHECKVISIBLE <> 0) and not IsWindowVisible(Window))) then Exit;
         Info.cbSize:= SizeOf(Info);
         if not Windows.GetWindowInfo(Window, Info) then Exit;
         if Info.dwExStyle and WS_EX_CLIENTEDGE = 0 then Exit;
@@ -1794,29 +1763,32 @@ begin
         if (BorderX <= 0) or (BorderY <= 0) then Exit;
         Bounds:= Info.rcWindow;
         OffsetRect(Bounds, -Bounds.Left, -Bounds.Top);
-        BorderColor:= COLOR_GRAYTEXT;
+        BorderColor:= BorderColorIndex(False, IsWindowEnabled(Window));
         FillColor:= COLOR_WINDOW;
         case TControlBorderPaint(dwRefData) of
           cbpEdit:begin
             FillColor:= COLOR_BTNFACE;
-            if not IsWindowEnabled(Window) then
-              BorderColor:= COLOR_BTNSHADOW
-            else if Windows.GetFocus = Window then
-              BorderColor:= COLOR_HIGHLIGHT;
+            BorderColor:= BorderColorIndex(Windows.GetFocus = Window, IsWindowEnabled(Window));
           end;
           cbpScrollBox:begin
             BorderColor:= COLOR_BTNSHADOW;
             FillColor:= COLOR_BTNHIGHLIGHT;
           end;
         end;
-        DC:= GetWindowDC(Window);
+        if Msg = WM_PRINT then
+          DC:= HDC(wParam)
+        else
+          DC:= GetWindowDC(Window);
         if DC = 0 then Exit;
+        DCState:= SaveDC(DC);
         try
+          if DCState = 0 then Exit;
           if ExcludeClipRect(DC, BorderX, BorderY, Bounds.Right - BorderX, Bounds.Bottom - BorderY) = ERROR then Exit;
           Windows.FillRect(DC, Bounds, GetSysColorBrushDark(FillColor));
           Windows.FrameRect(DC, Bounds, GetSysColorBrushDark(BorderColor));
         finally
-          ReleaseDC(Window, DC);
+          if DCState <> 0 then RestoreDC(DC, DCState);
+          if Msg = WM_NCPAINT then ReleaseDC(Window, DC);
         end;
       end;
   end;
@@ -2182,27 +2154,45 @@ begin
   end;
 end;
 
+function DrawNativeDarkBackground(Theme: HTHEME; ClassName: PWideChar; DC: HDC;
+  Part, State: Integer; const Bounds: TRect; ClipRect: PRECT): Boolean;
+var
+  NativeTheme: HTHEME;
+begin
+  NativeTheme:= Theme;
+  if NativeTheme = 0 then
+    NativeTheme:= TrampolineOpenThemeData(0, ClassName);
+  if NativeTheme = 0 then Exit(False);
+  try
+    Result:= IsThemePartDefined(NativeTheme, Part, State) and
+      (TrampolineDrawThemeBackground(NativeTheme, DC, Part, State, Bounds, ClipRect) = S_OK);
+  finally
+    if Theme = 0 then CloseThemeData(NativeTheme);
+  end;
+end;
+
 procedure DrawEdit(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
   pClipRect: PRECT);
 var
-  LCanvas: TCanvas;
+  DCState: Integer;
 begin
-  LCanvas:= TCanvas.Create;
+  if iPartId <> EP_EDITTEXT then
+  begin
+    TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
+    Exit;
+  end;
+  if DrawControl.ControlBorderStyle = cbrsNone then Exit;
+  if (DrawControl.ControlBorderStyle = cbrsNative) and
+     DrawNativeDarkBackground(0, VSCLASS_DARK_EDIT, hdc, iPartId, iStateId, pRect, pClipRect) then Exit;
+  DCState:= SaveDC(hdc);
+  if DCState = 0 then Exit;
   try
-    LCanvas.Handle:= HDC;
-
-    // Draw border
-    LCanvas.Brush.Style:= bsClear;
-
-    case iStateId of
-      ETS_NORMAL:LCanvas.Pen.Color:= SysColor[COLOR_GRAYTEXT];
-      ETS_HOT,ETS_FOCUSED,ETS_SELECTED:LCanvas.Pen.Color:= SysColor[COLOR_BTNTEXT];
-      ETS_DISABLED,ETS_READONLY:LCanvas.Pen.Color:= SysColor[COLOR_BTNHIGHLIGHT];
-    end;
-    LCanvas.RoundRect(pRect, 0, 0);
+    if Assigned(pClipRect) then
+      with pClipRect^ do IntersectClipRect(hdc, Left, Top, Right, Bottom);
+    Windows.FrameRect(hdc, pRect, GetSysColorBrushDark(BorderColorIndex(
+      iStateId in [ETS_FOCUSED, ETS_SELECTED], iStateId <> ETS_DISABLED)));
   finally
-    LCanvas.Handle:= 0;
-    LCanvas.Free;
+    RestoreDC(hdc, DCState);
   end;
 end;
 
@@ -2281,18 +2271,27 @@ procedure DrawGroupBox(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; con
   pClipRect: PRECT);
 var
   LCanvas: TCanvas;
+  DCState: Integer;
 begin
+  if DrawControl.ControlBorderStyle = cbrsNone then Exit;
+  if (DrawControl.ControlBorderStyle = cbrsNative) and
+     DrawNativeDarkBackground(0, VSCLASS_DARK_BUTTON, hdc, iPartId, iStateId, pRect, pClipRect) then Exit;
+  DCState:= SaveDC(hdc);
+  if DCState = 0 then Exit;
   LCanvas:= TCanvas.Create;
   try
+    if Assigned(pClipRect) then
+      with pClipRect^ do IntersectClipRect(hdc, Left, Top, Right, Bottom);
     LCanvas.Handle:= HDC;
 
     // Draw border
     LCanvas.Brush.Style:= bsClear;
-    LCanvas.Pen.Color:= SysColor[COLOR_BTNHIGHLIGHT];
+    LCanvas.Pen.Color:= SysColor[BorderColorIndex(False, iStateId <> GBS_DISABLED)];
     LCanvas.RoundRect(pRect, 10, 10);
   finally
     LCanvas.Handle:= 0;
     LCanvas.Free;
+    RestoreDC(hdc, DCState);
   end;
 end;
 
@@ -2301,131 +2300,74 @@ procedure DrawScrollBar(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; co
 var
   LCanvas: TCanvas;
   AStyle: TTextStyle;
-  BtnSym: string;
-  grpRect: TRect; bIsHot, bDarkColors: Boolean;
-  sb_bkgnd, sb_gripbg, sv_gripframe, sb_gripHot, sb_gripHotFrame, sb_ArrDisabled, sb_ArrHotBg, sb_ArrHot : TColor;
+  Arrow: string;
+  Thumb: TRect;
+  Hot: Boolean;
+  SavedDC: Integer;
 begin
-  bDarkColors := not (SysColor[0] = 13158600);  // Determine whether SysColors 'DefaultDark' or 'DefaultWhite' are used
-  if bDarkColors then begin
-     sb_bkgnd   := SysColor[COLOR_BTNSHADOW];       sb_gripbg := RGBToColor(77, 77, 77);
-     sb_gripHot := RGBToColor(88, 88, 88);          sb_gripHotFrame := SysColor[COLOR_GRAYTEXT];
-     sb_ArrDisabled := RGBToColor(82, 82, 82);      sb_ArrHot := SysColor[COLOR_HIGHLIGHTTEXT];
-     sb_ArrHotBg := SysColor[COLOR_SCROLLBAR];
-  end else begin
-    sb_bkgnd   := SysColor[COLOR_3DLIGHT];          sb_gripbg := RGBToColor(210, 210, 210); //SysColor[COLOR_SCROLLBAR];
-    sb_gripHot := RGBToColor(188, 188, 188);        sb_gripHotFrame := SysColor[COLOR_GRAYTEXT];
-    sb_ArrDisabled := SysColor[COLOR_ACTIVEBORDER]; sb_ArrHot := SysColor[COLOR_WINDOWTEXT];
-    sb_ArrHotBg := RGBToColor(210, 210, 210);
-  end;
+  SavedDC:= SaveDC(hdc);
+  if SavedDC = 0 then Exit;
   LCanvas:= TCanvas.Create;
   try
-    bIsHot := False;
-    LCanvas.Handle:= HDC;
-
+    if Assigned(pClipRect) then
+      with pClipRect^ do IntersectClipRect(hdc, Left, Top, Right, Bottom);
+    LCanvas.Handle:= hdc;
+    LCanvas.Brush.Color:= SysColor[COLOR_SCROLLBAR];
     case iPartId of
-      SBP_ARROWBTN:begin
-        LCanvas.Brush.Color:= sb_bkgnd;
-        if iStateId in [ABS_UPHOT,ABS_DOWNHOT, ABS_LEFTHOT,ABS_RIGHTHOT,
-                        ABS_UPPRESSED,ABS_DOWNPRESSED, ABS_LEFTPRESSED,ABS_RIGHTPRESSED] then
-            LCanvas.Brush.Color:= sb_ArrHotBg
-        else
-            LCanvas.Brush.Color:= sb_bkgnd;
-        LCanvas.FillRect(pRect);      // Does mainly affect the background of the arrow btn area
-
+      SBP_ARROWBTN:
+      begin
+        case iStateId of
+          ABS_UPNORMAL, ABS_UPHOT, ABS_UPPRESSED, ABS_UPDISABLED, ABS_UPHOVER:
+            Arrow:= MDL_SCROLLBOX_BTNUP;
+          ABS_DOWNNORMAL, ABS_DOWNHOT, ABS_DOWNPRESSED, ABS_DOWNDISABLED, ABS_DOWNHOVER:
+            Arrow:= MDL_SCROLLBOX_BTNDOWN;
+          ABS_LEFTNORMAL, ABS_LEFTHOT, ABS_LEFTPRESSED, ABS_LEFTDISABLED, ABS_LEFTHOVER:
+            Arrow:= MDL_SCROLLBOX_BTNLEFT;
+          ABS_RIGHTNORMAL, ABS_RIGHTHOT, ABS_RIGHTPRESSED, ABS_RIGHTDISABLED, ABS_RIGHTHOVER:
+            Arrow:= MDL_SCROLLBOX_BTNRIGHT;
+          else Exit;
+        end;
+        Hot:= iStateId in [ABS_UPHOT, ABS_DOWNHOT, ABS_LEFTHOT, ABS_RIGHTHOT,
+          ABS_UPPRESSED, ABS_DOWNPRESSED, ABS_LEFTPRESSED, ABS_RIGHTPRESSED];
+        LCanvas.Font.Color:= SysColor[COLOR_BTNTEXT];
+        if Hot then
+        begin
+          LCanvas.Brush.Color:= SysColor[COLOR_HIGHLIGHT];
+          LCanvas.Font.Color:= SysColor[COLOR_HIGHLIGHTTEXT];
+        end
+        else if iStateId in [ABS_UPDISABLED, ABS_DOWNDISABLED, ABS_LEFTDISABLED, ABS_RIGHTDISABLED] then
+          LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT];
+        LCanvas.FillRect(pRect);
         AStyle:= LCanvas.TextStyle;
         AStyle.Alignment:= taCenter;
         AStyle.Layout:= tlCenter;
-        AStyle.ShowPrefix:= True;
         LCanvas.Font.Name:= 'Segoe MDL2 Assets';
-        case iStateId of
-          ABS_UPNORMAL,
-          ABS_UPHOT,
-          ABS_UPPRESSED,
-          ABS_UPDISABLED: BtnSym:=MDL_SCROLLBOX_BTNUP;
-          ABS_DOWNNORMAL,
-          ABS_DOWNHOT,
-          ABS_DOWNPRESSED,
-          ABS_DOWNDISABLED: BtnSym:=MDL_SCROLLBOX_BTNDOWN;
-          ABS_LEFTNORMAL,
-          ABS_LEFTHOT,
-          ABS_LEFTPRESSED,
-          ABS_LEFTDISABLED: BtnSym:=MDL_SCROLLBOX_BTNLEFT;
-          ABS_RIGHTNORMAL,
-          ABS_RIGHTHOT,
-          ABS_RIGHTPRESSED,
-          ABS_RIGHTDISABLED: BtnSym:=MDL_SCROLLBOX_BTNRIGHT;
-          ABS_UPHOVER: BtnSym:=MDL_SCROLLBOX_BTNUP;
-          ABS_DOWNHOVER: BtnSym:=MDL_SCROLLBOX_BTNDOWN;
-          ABS_LEFTHOVER: BtnSym:=MDL_SCROLLBOX_BTNLEFT;
-          ABS_RIGHTHOVER: BtnSym:=MDL_SCROLLBOX_BTNRIGHT;
-        end;
-
-        if iStateId in [ABS_UPDISABLED,ABS_DOWNDISABLED,
-                        ABS_LEFTDISABLED,ABS_RIGHTDISABLED] then
-          LCanvas.Font.Color:= sb_ArrDisabled
-        else if iStateId in [ABS_UPHOT,ABS_DOWNHOT,
-                             ABS_LEFTHOT,ABS_RIGHTHOT,
-                             ABS_UPPRESSED,ABS_DOWNPRESSED,
-                             ABS_LEFTPRESSED,ABS_RIGHTPRESSED] then
-          LCanvas.Font.Color:= sb_ArrHot
-        else begin
-          LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT];//RGBToColor(192, 192, 192);
-        end;
-        LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, BtnSym, AStyle);
+        LCanvas.TextRect(pRect, pRect.Left, pRect.Top, Arrow, AStyle);
       end;
-      SBP_GRIPPERHORZ,SBP_GRIPPERVERT:begin
-        if iStateId in [ABS_UPDISABLED,ABS_DOWNDISABLED,
-                        ABS_LEFTDISABLED,ABS_RIGHTDISABLED] then
-          LCanvas.Brush.Color:= SysColor[COLOR_WINDOW]
-        else if iStateId in [ABS_UPHOT,ABS_DOWNHOT,
-                             ABS_LEFTHOT,ABS_RIGHTHOT,
-                             ABS_UPPRESSED,ABS_DOWNPRESSED,
-                             ABS_LEFTPRESSED,ABS_RIGHTPRESSED] then
-          LCanvas.Brush.Color:= SysColor[COLOR_HIGHLIGHT]
-        else begin
-          LCanvas.Brush.Color:= SysColor[COLOR_GRAYTEXT];
-        end;
-        LCanvas.Pen.Color:= LCanvas.Brush.Color;
-
-        // --- Draw the inner gripper:
-        LCanvas.Brush.Color:= sb_gripbg;
-        if iStateId in [ABS_UPHOT,ABS_DOWNHOT, ABS_LEFTHOT,ABS_RIGHTHOT,
-                       ABS_UPPRESSED,ABS_DOWNPRESSED, ABS_LEFTPRESSED,ABS_RIGHTPRESSED] then begin
-           LCanvas.Brush.Color:= sb_gripHot;
-           bIsHot := True;
-        end;
-        grpRect := pRect;
-        if (iPartId = SBP_GRIPPERHORZ) then begin
-           if ((pRect.Bottom - pRect.Top) > 17) then begin
-              Inc(grpRect.Top, 3);
-              Dec(grpRect.Bottom, 3);
-           end;
-        end else begin  // iPartId SBP_GRIPPERVERT
-           if ((pRect.Right - pRect.Left) > 19) then begin
-              Inc(grpRect.Left, 2);
-              if bDarkColors then
-                 Dec(grpRect.Right, 2);
-           end;
-        end;
-        LCanvas.FillRect(grpRect);
-
-        if bIsHot then begin
-           LCanvas.Brush.Color:= sb_gripHotFrame;
-           LCanvas.FrameRect(grpRect);
-        end;
-      end;
-      else begin
-        LCanvas.Brush.Color:= sb_bkgnd;
-        LCanvas.Pen.Color:=LCanvas.Brush.Color;
+      SBP_THUMBBTNHORZ, SBP_THUMBBTNVERT:
+      begin
         LCanvas.FillRect(pRect);
+        Thumb:= pRect;
+        if iPartId = SBP_THUMBBTNHORZ then
+          InflateRect(Thumb, 0, -Max(1, (Thumb.Bottom - Thumb.Top) div 5))
+        else
+          InflateRect(Thumb, -Max(1, (Thumb.Right - Thumb.Left) div 5), 0);
+        Hot:= iStateId in [SCRBS_HOT, SCRBS_PRESSED];
+        if Hot then
+          LCanvas.Brush.Color:= SysColor[COLOR_HIGHLIGHT]
+        else
+          LCanvas.Brush.Color:= SysColor[COLOR_BTNHIGHLIGHT];
+        LCanvas.FillRect(Thumb);
+        LCanvas.Brush.Color:= SysColor[COLOR_ACTIVEBORDER];
+        LCanvas.FrameRect(Thumb);
       end;
-
+      SBP_GRIPPERHORZ, SBP_GRIPPERVERT: ;
+      else LCanvas.FillRect(pRect);
     end;
-
-
   finally
     LCanvas.Handle:= 0;
     LCanvas.Free;
+    RestoreDC(hdc, SavedDC);
   end;
 end;
 
@@ -2626,10 +2568,9 @@ var
   FillColor, BorderColor, SavedDC: Integer;
 begin
   FillColor:= COLOR_BTNFACE;
-  BorderColor:= COLOR_GRAYTEXT;
-  if State = CBXS_DISABLED then
-    BorderColor:= COLOR_BTNSHADOW
-  else if (Part = CP_READONLY) and (State in [CBRO_HOT, CBRO_PRESSED]) then
+  BorderColor:= BorderColorIndex((Part = CP_BORDER) and (State = CBB_FOCUSED),
+    State <> CBXS_DISABLED);
+  if (Part = CP_READONLY) and (State in [CBRO_HOT, CBRO_PRESSED]) then
     FillColor:= COLOR_BTNHIGHLIGHT;
   SavedDC:= SaveDC(DC);
   if SavedDC = 0 then Exit;
@@ -2746,35 +2687,23 @@ var
   LCanvas: TCanvas;
   SavedDC: Integer;
   BorderStyle: TDarkControlBorderStyle;
-  NativeTheme: HTHEME;
 begin
   Result:= S_OK;
   BorderStyle:= DrawControl.ControlBorderStyle;
-  if (BorderStyle = cbrsNative) and (lstrcmpiW(VSCLASS_DARK_TAB, VSCLASS_DARK_TAB2) = 0) then
-  begin
-    NativeTheme:= Theme;
-    if NativeTheme = 0 then
-      NativeTheme:= TrampolineOpenThemeData(0, VSCLASS_DARK_TAB);
-    if NativeTheme <> 0 then
-      try
-        if IsThemePartDefined(NativeTheme, Part, State) and
-           (TrampolineDrawThemeBackground(NativeTheme, DC, Part, State, Bounds, ClipRect) = S_OK) then
-          Exit;
-      finally
-        if Theme = 0 then CloseThemeData(NativeTheme);
-      end;
-  end;
+  if (BorderStyle = cbrsNative) and (lstrcmpiW(VSCLASS_DARK_TAB, VSCLASS_DARK_TAB2) = 0) and
+     DrawNativeDarkBackground(Theme, VSCLASS_DARK_TAB, DC, Part, State, Bounds, ClipRect) then Exit;
 
   LCanvas:= TCanvas.Create;
   SavedDC:= SaveDC(DC);
   try
+    if SavedDC = 0 then Exit;
     if Assigned(ClipRect) then
       IntersectClipRect(DC, ClipRect^.Left, ClipRect^.Top, ClipRect^.Right, ClipRect^.Bottom);
     LCanvas.Handle:= DC;
 
     AColor:= SysColor[COLOR_BTNFACE];
     if BorderStyle = cbrsPalette then
-      ALight:= SysColor[COLOR_GRAYTEXT]
+      ALight:= SysColor[COLOR_ACTIVEBORDER]
     else
       ALight:= Lighter(AColor, 160);
 
@@ -2856,7 +2785,7 @@ begin
   finally
     LCanvas.Handle:= 0;
     LCanvas.Free;
-    RestoreDC(DC, SavedDC);
+    if SavedDC <> 0 then RestoreDC(DC, SavedDC);
   end;
 end;
 
@@ -2874,23 +2803,27 @@ begin
   end;
 end;
 
-procedure DrawTreeView(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
-  pClipRect: PRECT);
+procedure DrawTreeSelection(DC: HDC; State: Integer; const Bounds: TRect; ClipRect: PRECT);
+var
+  SelectionColor: TColor;
+  Brush: HBRUSH;
+  SavedDC: Integer;
 begin
-  if (iPartId = TVP_TREEITEM) and (iStateId in [TREIS_SELECTEDNOTFOCUS,TREIS_SELECTED]) then begin
-    SelectObject(hdc, GetStockObject(DC_PEN));
-    SetDCPenColor(hdc, SysColor[COLOR_BTNSHADOW]);
-    SelectObject(hdc, GetStockObject(DC_BRUSH));
-    if DrawControl.TreeViewDisableHideSelection then
-      if iStateId=TREIS_SELECTEDNOTFOCUS then
-        iStateId:=TREIS_SELECTED;
-    case iStateId of
-      TREIS_SELECTEDNOTFOCUS:SetDCBrushColor(hdc, SysColor[COLOR_BTNHIGHLIGHT]);
-              TREIS_SELECTED:SetDCBrushColor(hdc, Lighter(SysColor[COLOR_BTNHIGHLIGHT], 146));
-    end;
-    with pRect do Rectangle(hdc, Left, Top, Right, Bottom);
-  end else
-    TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect)
+  if (State = TREIS_SELECTEDNOTFOCUS) and not DrawControl.TreeViewDisableHideSelection then
+    SelectionColor:= Darker(SysColor[COLOR_HIGHLIGHT], 155)
+  else
+    SelectionColor:= Darker(SysColor[COLOR_HIGHLIGHT], 120);
+  SavedDC:= SaveDC(DC);
+  if SavedDC = 0 then Exit;
+  Brush:= CreateSolidBrush(SelectionColor);
+  try
+    if Assigned(ClipRect) then
+      with ClipRect^ do IntersectClipRect(DC, Left, Top, Right, Bottom);
+    Windows.FillRect(DC, Bounds, Brush);
+  finally
+    DeleteObject(Brush);
+    RestoreDC(DC, SavedDC);
+  end;
 end;
 
 procedure DrawListViewHeader(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
@@ -2974,12 +2907,16 @@ begin
     begin
       if SameText(ClassName, VSCLASS_DARK_COMBOBOX) or SameText(ClassName, VSCLASS_DARK_EDIT) then
       begin
-        Result:= TrampolineDrawThemeText(hTheme, hdc, iPartId, iStateId, pszText, iCharCount, dwTextFlags, dwTextFlags2, pRect);
-        Exit;
+        if not (SameText(ClassName, VSCLASS_DARK_EDIT) and (iPartId = EP_EDITTEXT) and
+          (iStateId = ETS_CUEBANNER)) then
+          Exit(TrampolineDrawThemeText(hTheme, hdc, iPartId, iStateId, pszText,
+            iCharCount, dwTextFlags, dwTextFlags2, pRect));
       end;
 
       if SameText(ClassName, VSCLASS_TOOLTIP) then
         OldColor:= SysColor[COLOR_INFOTEXT]
+      else if SameText(ClassName, VSCLASS_DARK_EDIT) then
+        OldColor:= SysColor[COLOR_GRAYTEXT]
       else begin
         OldColor:= SysColor[COLOR_BTNTEXT];
       end;
@@ -3029,10 +2966,9 @@ begin
         begin
           if DrawControl.CustomDrawScrollbars then
             DrawScrollBar(hTheme, hdc, iPartId, iStateId, pRect, pClipRect)
-          else begin
-            hTheme:=TrampolineOpenThemeData(0, VSCLASS_DARK_SCROLLBAR);
-            Result:= TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
-          end;
+          else if not DrawNativeDarkBackground(0, VSCLASS_DARK_SCROLLBAR, hdc,
+            iPartId, iStateId, pRect, pClipRect) then
+            DrawScrollBar(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
         end
         else if (SameText(ClassName, VSCLASS_DARK_SCROLLBAR))and DrawControl.CustomDrawScrollbars then
         begin
@@ -3071,7 +3007,7 @@ begin
           DrawListViewHeader(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
         end
         else begin
-          Result:= TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
+          Exit(TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect));
         end;
       finally
         RestoreDC(hdc, Index);

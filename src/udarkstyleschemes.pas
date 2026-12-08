@@ -145,7 +145,7 @@ begin
   DefaultDark.SysColor[COLOR_MENUTEXT]:=                 RGBToColor(245, 245, 245);
   DefaultDark.SysColor[COLOR_WINDOWTEXT]:=               RGBToColor(245, 245, 245);
   DefaultDark.SysColor[COLOR_CAPTIONTEXT]:=              RGBToColor(245, 245, 245);
-  DefaultDark.SysColor[COLOR_ACTIVEBORDER] :=            RGBToColor(53, 53, 53);
+  DefaultDark.SysColor[COLOR_ACTIVEBORDER] :=            RGBToColor(120, 120, 120);
   DefaultDark.SysColor[COLOR_INACTIVEBORDER]:=           RGBToColor(53, 53, 53);
   DefaultDark.SysColor[COLOR_APPWORKSPACE]:=             RGBToColor(53, 53, 53);
   DefaultDark.SysColor[COLOR_HIGHLIGHT]:=                RGBToColor(42, 130, 218);
@@ -177,6 +177,7 @@ begin
   DefaultDark.DrawControl.CustomDrawCheckBoxRadioButtons:=False;
   DefaultDark.DrawControl.BoldCheckBoxMark:=False;
   DefaultDark.DrawControl.PopupMenuBorderStyle:=pmbsPalette;
+  DefaultDark.DrawControl.ControlBorderStyle:=cbrsPalette;
 
   DefaultWhite.SysColor[COLOR_SCROLLBAR]:=               GetSysColor(COLOR_SCROLLBAR);
   DefaultWhite.SysColor[COLOR_BACKGROUND]:=              GetSysColor(COLOR_BACKGROUND);
@@ -218,6 +219,7 @@ begin
   DefaultWhite.DrawControl.CustomDrawComboBoxs:=         True;
   DefaultWhite.DrawControl.CustomDrawTreeViews:=         True;
   DefaultWhite.DrawControl.PopupMenuBorderStyle:=pmbsPalette;
+  DefaultWhite.DrawControl.ControlBorderStyle:=cbrsPalette;
 end;
 
 initialization

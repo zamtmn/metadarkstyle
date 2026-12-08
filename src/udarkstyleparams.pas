@@ -14,6 +14,7 @@ type
   TSysColors=array[0..COLOR_ENDCOLORS] of TColor;
   TPopupMenuBorderStyle=(pmbsPalette,pmbsNative,pmbsNone);
   TDarkControlBorderStyle=(cbrsDefault,cbrsNative,cbrsPalette,cbrsNone);
+  TTabSurfaceStyle=(tssDefault,tssLighter,tssDarker);
   TPopupMenuBorderSetting=(pmbScheme,pmbNative,pmbPalette,pmbNone);
   TButtonIndicatorStyle=(bisScheme,bisWindows,bisMetaDarkStyle);
   TMetaDarkStyleCheckMark=(mcmScheme,mcmRegular,mcmBold);
@@ -30,6 +31,7 @@ type
     BoldCheckBoxMark:Boolean;
     PopupMenuBorderStyle:TPopupMenuBorderStyle;
     ControlBorderStyle:TDarkControlBorderStyle;
+    TabSurfaceStyle:TTabSurfaceStyle;
   end;
 
   TDSColors=record
@@ -48,7 +50,7 @@ type
 
 procedure ApplyStyleOverrides(var Scheme: TDSColors; IndicatorStyle: TButtonIndicatorStyle;
   CheckMark: TMetaDarkStyleCheckMark; ControlBorder: TDarkControlBorderStyle;
-  PopupBorder: TPopupMenuBorderSetting);
+  PopupBorder: TPopupMenuBorderSetting; TabSurface: TTabSurfaceStyle = tssDefault);
 
 var
   PreferredAppMode:TPreferredAppMode=pamForceLight;
@@ -58,7 +60,7 @@ implementation
 
 procedure ApplyStyleOverrides(var Scheme: TDSColors; IndicatorStyle: TButtonIndicatorStyle;
   CheckMark: TMetaDarkStyleCheckMark; ControlBorder: TDarkControlBorderStyle;
-  PopupBorder: TPopupMenuBorderSetting);
+  PopupBorder: TPopupMenuBorderSetting; TabSurface: TTabSurfaceStyle);
 begin
   with Scheme.DrawControl do
   begin
@@ -70,6 +72,8 @@ begin
       BoldCheckBoxMark:=CheckMark=mcmBold;
     if ControlBorder<>cbrsDefault then
       ControlBorderStyle:=ControlBorder;
+    if TabSurface<>tssDefault then
+      TabSurfaceStyle:=TabSurface;
     case PopupBorder of
       pmbNative: PopupMenuBorderStyle:=pmbsNative;
       pmbPalette: PopupMenuBorderStyle:=pmbsPalette;

@@ -43,7 +43,7 @@ begin
   Scheme:=GetScheme(MetaDarkStyleDSGNOpt.ColorScheme);
   with MetaDarkStyleDSGNOpt do
     ApplyStyleOverrides(Scheme, ButtonIndicatorStyle, CheckMark, ControlBorderStyle,
-      PopupMenuBorderSetting);
+      PopupMenuBorderSetting, TabSurfaceStyle);
   ApplyMetaDarkStyle(Scheme);
  {$ENDIF}
 end;

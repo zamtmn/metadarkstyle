@@ -1,0 +1,285 @@
+object ThemePreviewForm: TThemePreviewForm
+  Left = 208
+  Top = 170
+  Width = 700
+  Height = 460
+  Caption = 'Theme preview'
+  Position = poScreenCenter
+  Menu = MenuBar
+  PopupMenu = ContextMenu
+  OnCreate = FormCreate
+  object ToolBar: TToolBar
+    Align = alTop
+    Height = 32
+    AutoSize = False
+    ShowCaptions = True
+    TabOrder = 0
+    object PreviewTool: TToolButton
+      Caption = 'Dialog'
+      Hint = 'Open a message dialog'
+      ShowHint = True
+      OnClick = AlertClick
+    end
+    object DisabledTool: TToolButton
+      Caption = 'Unavailable'
+      Enabled = False
+    end
+  end
+  object Status: TStatusBar
+    Align = alBottom
+    SimplePanel = True
+    SimpleText = 'Ready'
+    TabOrder = 2
+  end
+  object Pages: TPageControl
+    Align = alClient
+    BorderSpacing.Around = 8
+    ActivePage = InputsTab
+    TabOrder = 1
+    object InputsTab: TTabSheet
+      Caption = 'Inputs'
+      object Inputs: TGroupBox
+        Left = 12
+        Top = 12
+        Width = 370
+        Height = 319
+        Caption = 'Fields'
+        TabOrder = 0
+        object SearchEdit: TEdit
+          Left = 10
+          Top = 9
+          Width = 215
+          Height = 26
+          TextHint = 'Search...'
+          Hint = 'Search field'
+          ShowHint = True
+          TabOrder = 0
+        end
+        object NumberEdit: TSpinEdit
+          Left = 237
+          Top = 9
+          Width = 105
+          Height = 26
+          Value = 12
+          TabOrder = 1
+        end
+        object ReadOnlyCombo: TComboBox
+          Left = 10
+          Top = 47
+          Width = 160
+          Height = 26
+          Items.Strings = (
+            'System'
+            'Light'
+            'Dark'
+          )
+          Style = csDropDownList
+          ItemIndex = 0
+          TabOrder = 2
+        end
+        object EditableCombo: TComboBox
+          Left = 182
+          Top = 47
+          Width = 160
+          Height = 26
+          Items.Strings = (
+            'Button'
+            'Label'
+            'Edit'
+          )
+          TextHint = 'Type to search'
+          TabOrder = 3
+        end
+        object DisabledEdit: TEdit
+          Left = 10
+          Top = 85
+          Width = 332
+          Height = 26
+          Text = 'Disabled field'
+          Enabled = False
+          TabOrder = 4
+        end
+        object Notes: TMemo
+          Left = 10
+          Top = 123
+          Width = 332
+          Height = 136
+          Lines.Strings = (
+            'Memo'
+            'Line 2'
+            'Line 3'
+            'Line 4'
+            'Line 5'
+            'Line 6'
+            'Line 7'
+            'Line 8'
+            'Line 9'
+            'Line 10'
+          )
+          ScrollBars = ssVertical
+          TabOrder = 5
+        end
+        object AlertButton: TButton
+          Left = 10
+          Top = 269
+          Width = 129
+          Height = 25
+          Caption = 'Show dialog'
+          OnClick = AlertClick
+          TabOrder = 6
+        end
+      end
+      object Indicators: TGroupBox
+        Left = 396
+        Top = 12
+        Width = 256
+        Height = 239
+        Caption = 'Indicators'
+        TabOrder = 1
+        object CheckedBox: TCheckBox
+          Left = 10
+          Top = 10
+          Width = 224
+          Height = 21
+          Caption = 'Checked'
+          Checked = True
+          State = cbChecked
+          TabOrder = 0
+        end
+        object MixedBox: TCheckBox
+          Left = 10
+          Top = 37
+          Width = 224
+          Height = 21
+          Caption = 'Mixed'
+          AllowGrayed = True
+          State = cbGrayed
+          TabOrder = 1
+        end
+        object DisabledBox: TCheckBox
+          Left = 10
+          Top = 64
+          Width = 224
+          Height = 21
+          Caption = 'Disabled'
+          Enabled = False
+          Checked = True
+          State = cbChecked
+          TabOrder = 2
+        end
+        object SelectedRadio: TRadioButton
+          Left = 10
+          Top = 105
+          Width = 224
+          Height = 21
+          Caption = 'Selected'
+          Checked = True
+          TabOrder = 3
+        end
+        object UnselectedRadio: TRadioButton
+          Left = 10
+          Top = 132
+          Width = 224
+          Height = 21
+          Caption = 'Unselected'
+          TabOrder = 4
+        end
+        object Slider: TTrackBar
+          Left = 10
+          Top = 170
+          Width = 215
+          Height = 38
+          Position = 3
+          TabOrder = 5
+        end
+      end
+    end
+    object ListsTab: TTabSheet
+      Caption = 'Lists'
+      object FolderTree: TTreeView
+        Left = 12
+        Top = 12
+        Width = 197
+        Height = 150
+        HideSelection = False
+        TabOrder = 0
+      end
+      object FileList: TListView
+        Left = 222
+        Top = 12
+        Width = 430
+        Height = 150
+        Columns = <
+          item
+            Caption = 'Name'
+            Width = 235
+          end
+          item
+            Caption = 'Type'
+            Width = 155
+          end>
+        HideSelection = False
+        ReadOnly = True
+        RowSelect = True
+        ViewStyle = vsReport
+        TabOrder = 1
+      end
+      object OptionsList: TListBox
+        Left = 12
+        Top = 172
+        Width = 197
+        Height = 115
+        Items.Strings = (
+          'Buttons'
+          'Fields'
+          'Menus'
+        )
+        ItemIndex = 1
+        TabOrder = 2
+      end
+      object SampleGrid: TStringGrid
+        Left = 222
+        Top = 172
+        Width = 430
+        Height = 115
+        ColCount = 2
+        DefaultColWidth = 192
+        FixedCols = 0
+        Flat = True
+        RowCount = 3
+        TabOrder = 3
+      end
+    end
+  end
+  object MenuBar: TMainMenu
+
+    object ViewMenu: TMenuItem
+      Caption = '&View'
+      object ToolsMenu: TMenuItem
+        Caption = 'Tools'
+        object SettingsMenu: TMenuItem
+          Caption = 'Settings'
+          object LayoutItem: TMenuItem
+            Caption = 'Show dialog'
+            OnClick = AlertClick
+          end
+        end
+      end
+      object DisabledItem: TMenuItem
+        Caption = 'Unavailable'
+        Enabled = False
+      end
+    end
+  end
+  object ContextMenu: TPopupMenu
+
+    object PreviewItem: TMenuItem
+      Caption = 'Show dialog'
+      OnClick = AlertClick
+    end
+    object DisabledContextItem: TMenuItem
+      Caption = 'Unavailable'
+      Enabled = False
+    end
+  end
+end

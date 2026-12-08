@@ -53,7 +53,7 @@ type
       DefaultAppMode:TAppModeOpt=amOptAllowDark;
       DefaultColorScheme:String='Dark';
       DefaultButtonIndicatorStyle:TButtonIndicatorStyle=bisScheme;
-      DefaultBoldCheckBoxMark:Boolean=True;
+      DefaultBoldCheckBoxMark:Boolean=False;
       DefaultPopupMenuBorderSetting:TPopupMenuBorderSetting=pmbScheme;
       DefaultControlBorderStyle:TDarkControlBorderStyle=cbrsDefault;
     var

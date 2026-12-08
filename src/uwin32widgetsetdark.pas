@@ -2692,7 +2692,7 @@ begin
   Result:= S_OK;
   BorderStyle:= DrawControl.ControlBorderStyle;
   DarkerSurface:= (BorderStyle in [cbrsPalette, cbrsNone]) and
-    (DrawControl.TabSurfaceStyle = tssDarker);
+    (DrawControl.TabSurfaceStyle in [tssDefault, tssDarker]);
   if (BorderStyle = cbrsNative) and (lstrcmpiW(VSCLASS_DARK_TAB, VSCLASS_DARK_TAB2) = 0) and
      DrawNativeDarkBackground(Theme, VSCLASS_DARK_TAB, DC, Part, State, Bounds, ClipRect) then Exit;
 

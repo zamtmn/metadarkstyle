@@ -28,7 +28,7 @@ resourcestring
   RSBorderNone='None';
   RSSurfaceLightFill='Light fill';
   RSSurfaceDarkFill='Dark fill';
-  RSSurfaceNoFill='No fill';
+  RSSurfaceNoFill='Original (no fill)';
 
 type
   TAppModeOpt=(amOptAllowDark,amOptForceDark,amOptForceLight);

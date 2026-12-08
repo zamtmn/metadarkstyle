@@ -239,10 +239,13 @@ var
 
 threadvar
   PaintingLightDesigner: Boolean;
+  LightBackgroundForm: TCustomForm;
 
 function IsLightDesignerControl(Control: TControl): Boolean;
 begin
-  Result:= Assigned(LightDesigner) and Assigned(Control) and (csDesigning in Control.ComponentState);
+  Result:= Assigned(LightDesigner) and Assigned(Control) and
+    ((Control.ComponentState * [csDesigning, csDesignInstance] <> []) or
+     ((Control is TCustomForm) and Assigned(TCustomForm(Control).Designer)));
 end;
 
 function IsLightDesignerWindow(Window: HWND): Boolean;
@@ -276,7 +279,18 @@ begin
 end;
 
 function FillRectForPaint(DC: HDC; const Bounds: TRect; Brush: HBRUSH): Integer; stdcall;
+var
+  ColorIndex: Integer;
 begin
+  if Assigned(LightBackgroundForm) and (Bounds.Left = 0) and (Bounds.Top = 0) and
+     (Bounds.Right = LightBackgroundForm.Width) and (Bounds.Bottom = LightBackgroundForm.Height) and
+     (LightBackgroundForm.Brush.Style = bsSolid) then
+  begin
+    ColorIndex:= SysColorToSysColorIndex(LightBackgroundForm.Brush.Color);
+    if ColorIndex = COLOR_FORM then ColorIndex:= COLOR_BTNFACE;
+    if (ColorIndex >= 0) and (ColorIndex < COLOR_FORM) then
+      Exit(NativeFillRect(DC, Bounds, NativeGetSysColorBrush(ColorIndex)));
+  end;
   Result:= NativeFillRect(DC, Bounds, LightSystemBrush(Brush));
 end;
 
@@ -289,16 +303,30 @@ function LightDesignerWindowProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM
   lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
 var
   WasLight: Boolean;
+  PreviousForm: TCustomForm;
+  Control: TWinControl;
 begin
   WasLight:= PaintingLightDesigner;
+  PreviousForm:= LightBackgroundForm;
   PaintingLightDesigner:= True;
   try
+    case Msg of
+      WM_ERASEBKGND, WM_PAINT, WM_PRINT, WM_PRINTCLIENT:
+        begin
+          Control:= GetWin32WindowInfo(Window)^.WinControl;
+          if Control is TCustomForm then
+            LightBackgroundForm:= TCustomForm(Control)
+          else
+            LightBackgroundForm:= nil;
+        end;
+    end;
     if Msg = WM_NCDESTROY then
       RemoveWindowSubclass(Window, @uWin32WidgetSetDark.LightDesignerWindowProc, uISubClass);
     Result:= DefSubclassProc(Window, Msg, wParam, lParam);
     if (Msg >= WM_CTLCOLORMSGBOX) and (Msg <= WM_CTLCOLORSTATIC) then
       Result:= LightSystemBrush(HBRUSH(Result));
   finally
+    LightBackgroundForm:= PreviousForm;
     PaintingLightDesigner:= WasLight;
   end;
 end;

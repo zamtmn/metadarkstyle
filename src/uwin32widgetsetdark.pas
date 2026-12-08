@@ -861,6 +861,32 @@ end;
 
 { TWin32WSCustomListBoxDark }
 
+function EnableDarkListBox(Window: HWND; out Background: COLORREF): Boolean;
+var
+  Theme: HTHEME;
+  Selection, Text: COLORREF;
+begin
+  Result:= False;
+  if Window = 0 then Exit;
+
+  Theme:= TrampolineOpenThemeData(0, 'DarkMode_DarkTheme::ListBox');
+  if Theme = 0 then Exit;
+  try
+    if (GetThemeColor(Theme, LBCP_BORDER_NOSCROLL, LBPSN_NORMAL, TMT_FILLCOLOR, Background) <> S_OK) or
+       (GetThemeColor(Theme, LBCP_ITEM, LBPSI_SELECTED, TMT_FILLCOLOR, Selection) <> S_OK) or
+       (GetThemeColor(Theme, LBCP_ITEM, LBPSI_SELECTED, TMT_TEXTCOLOR, Text) <> S_OK) then Exit;
+
+    if (Max(GetRValue(Background), Max(GetGValue(Background), GetBValue(Background))) >= 128) or
+       (Max(GetRValue(Selection), Max(GetGValue(Selection), GetBValue(Selection))) >= 128) or
+       (Min(GetRValue(Text), Min(GetGValue(Text), GetBValue(Text))) < 192) then Exit;
+  finally
+    CloseThemeData(Theme);
+  end;
+
+  AllowDarkModeForWindow(Window, True);
+  Result:= SetWindowTheme(Window, 'DarkMode_DarkTheme', nil) = S_OK;
+end;
+
 function ListBoxWindowProc2(Window: HWND; Msg: UINT; wParam: Windows.WPARAM; lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
 var
   PS: TPaintStruct;
@@ -880,11 +906,14 @@ end;
 
 class function TWin32WSCustomListBoxDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
+var
+  Background: COLORREF;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
 
   if not (csDesigning in AWinControl.ComponentState) then begin
-    EnableDarkStyle(Result);
+    if not EnableDarkListBox(Result, Background) then
+      EnableDarkStyle(Result);
     ApplyControlBorder(Result, AWinControl, ContainerBorderStyle, cbpPlain);
     SetWindowSubclass(Result, @ListBoxWindowProc2, ID_SUB_LISTBOX, 0);
     TCustomListBox(AWinControl).Color:= SysColor[COLOR_WINDOW];
@@ -994,32 +1023,6 @@ begin
   end;
 end;
 
-function EnableDarkComboList(Window: HWND; out Background: COLORREF): Boolean;
-var
-  Theme: HTHEME;
-  Selection, Text: COLORREF;
-begin
-  Result:= False;
-  if Window = 0 then Exit;
-
-  Theme:= TrampolineOpenThemeData(0, 'DarkMode_DarkTheme::ListBox');
-  if Theme = 0 then Exit;
-  try
-    if (GetThemeColor(Theme, LBCP_BORDER_NOSCROLL, LBPSN_NORMAL, TMT_FILLCOLOR, Background) <> S_OK) or
-       (GetThemeColor(Theme, LBCP_ITEM, LBPSI_SELECTED, TMT_FILLCOLOR, Selection) <> S_OK) or
-       (GetThemeColor(Theme, LBCP_ITEM, LBPSI_SELECTED, TMT_TEXTCOLOR, Text) <> S_OK) then Exit;
-
-    if (Max(GetRValue(Background), Max(GetGValue(Background), GetBValue(Background))) >= 128) or
-       (Max(GetRValue(Selection), Max(GetGValue(Selection), GetBValue(Selection))) >= 128) or
-       (Min(GetRValue(Text), Min(GetGValue(Text), GetBValue(Text))) < 192) then Exit;
-  finally
-    CloseThemeData(Theme);
-  end;
-
-  AllowDarkModeForWindow(Window, True);
-  Result:= SetWindowTheme(Window, 'DarkMode_DarkTheme', nil) = S_OK;
-end;
-
 function ComboBoxWindowProc(Window:HWND; Msg:UINT; wParam:Windows.WPARAM;lparam:Windows.LPARAM;uISubClass : UINT_PTR;dwRefData:DWORD_PTR):LRESULT; stdcall;
 var
   DC: HDC;
@@ -1062,7 +1065,7 @@ begin
     Info.cbSize:= SizeOf(Info);
     if Win32Extra.GetComboBoxInfo(Result, @Info) and (Info.hwndList <> 0) then
     begin
-      if EnableDarkComboList(Info.hwndList, Background) then
+      if EnableDarkListBox(Info.hwndList, Background) then
       begin
         if not DrawControl.CustomDrawComboBoxs then
           PopupColor:= Background;

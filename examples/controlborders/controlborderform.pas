@@ -5,7 +5,7 @@ unit ControlBorderForm;
 interface
 
 uses
-  Classes, Forms, StdCtrls, ComCtrls, Spin;
+  Classes, Forms, StdCtrls, ComCtrls, Spin, Grids, Menus;
 
 type
   TMainForm = class(TForm)
@@ -25,6 +25,17 @@ type
     ReadOnlyCombo: TComboBox;
     EditableCombo: TComboBox;
     BorderlessEdit: TEdit;
+    Tabs: TTabControl;
+    Grid: TStringGrid;
+    Indicators: TGroupBox;
+    CheckBox: TCheckBox;
+    RadioButton: TRadioButton;
+    DisabledCheckBox: TCheckBox;
+    MainMenu: TMainMenu;
+    ViewMenu: TMenuItem;
+    LayoutMenu: TMenuItem;
+    ResetItem: TMenuItem;
+    DisabledItem: TMenuItem;
     procedure ApplyButtonClick(Sender: TObject);
     procedure FormCreate(Sender: TObject);
   end;
@@ -45,9 +56,15 @@ var
 begin
   Files.Items.Add.Caption := 'notes.txt';
   Files.Items.Add.Caption := 'settings.ini';
+  Files.Items[0].Selected := True;
   Folder := Folders.Items.Add(nil, 'Projects');
   Folders.Items.AddChild(Folder, 'Examples');
   Folder.Expand(False);
+  Folders.Selected := Folder.GetFirstChild;
+  Grid.Cells[0, 0] := 'Name';
+  Grid.Cells[1, 0] := 'Type';
+  Grid.Cells[0, 1] := 'notes.txt';
+  Grid.Cells[1, 1] := 'Text';
 end;
 
 procedure TMainForm.ApplyButtonClick(Sender: TObject);

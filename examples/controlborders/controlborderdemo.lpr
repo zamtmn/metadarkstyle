@@ -15,15 +15,16 @@ var
 begin
   Scheme := DefaultDark;
   StyleIndex := StrToIntDef(ParamStr(1), Ord(cbrsDefault));
-  if (StyleIndex >= Ord(Low(TDarkControlBorderStyle))) and
-     (StyleIndex <= Ord(High(TDarkControlBorderStyle))) then
-    Scheme.DrawControl.ControlBorderStyle := TDarkControlBorderStyle(StyleIndex);
+  if (StyleIndex < Ord(Low(TDarkControlBorderStyle))) or
+     (StyleIndex > Ord(High(TDarkControlBorderStyle))) then
+    StyleIndex := Ord(cbrsDefault);
+  ApplyStyleOverrides(Scheme, bisScheme, mcmScheme,
+    TDarkControlBorderStyle(StyleIndex), pmbScheme);
 
-  PreferredAppMode := pamForceDark;
-  ApplyMetaDarkStyle(Scheme);
+  ApplyMetaDarkStyle(Scheme, pamForceDark);
   Application.Scaled := True;
   Application.Initialize;
   Application.CreateForm(TMainForm, MainForm);
-  MainForm.BorderStyleList.ItemIndex := Ord(Scheme.DrawControl.ControlBorderStyle);
+  MainForm.BorderStyleList.ItemIndex := StyleIndex;
   Application.Run;
 end.

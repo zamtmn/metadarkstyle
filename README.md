@@ -25,13 +25,13 @@ MetaDarkStyle adds dark theme to LCL/QT apps under Windows 10 or later.
 2) Open `metadarkstyle.lpk` as a package, compile it, and install it
 3) If you're using Lazarus 2.2.6, compile and install `metadarkstyledsgn226.lpk`. If you're using Lazarus from trunk, compile and install `metadarkstyledsgn.lpk` instead
 5) Restart the IDE and you should be seeing your IDE in dark mode
-6) For further configuration, go to **Tools > Options > Enviornment > Dark Style**
+6) Go to **Tools > Options > Environment > Dark Style** to configure the IDE. Restart Lazarus to apply changes.
 
 ### Checkboxes and radio buttons
 
 The built-in **Dark** scheme uses native Windows checkboxes and radio buttons. Custom schemes use MetaDarkStyle controls by default.
 
-In Lazarus, go to **Tools > Options > Environment > Dark Style**. Enable **Bold checkbox check marks** for a heavier mark on Windows-style checkboxes. Restart Lazarus to apply the change.
+Set **Windows check mark** to **Bold** for a heavier mark on Windows-style checkboxes. **Use color scheme** inherits the scheme's choice. The matching component property is **CheckMark**.
 
 In a `.darkstylecolors` file, add these settings after `Scheme`:
 
@@ -44,7 +44,19 @@ Applications can set the same options through `DrawControl`.
 
 Install `metadarkstyle.lpk` and add **TMetaDarkStyle** from the **MetaDarkStyle** component palette to the application's first auto-created data module. Put that data module before the main form in **Project Options > Forms**.
 
-Set the app mode, color scheme, checkbox appearance, and border styles in the Object Inspector. To load a `.darkstylecolors` file, set **SchemeFile**. Relative paths start at the application executable's directory. The component applies its settings at startup.
+The component configures the application. Lazarus keeps its own settings under **Tools > Options > Environment > Dark Style**.
+
+Set **AppMode** and **ColorScheme** in the Object Inspector. **Allow dark** uses the Windows preference at startup. Set **SchemeFile** to load a custom scheme and use paths relative to the application executable. Explicit component options override the scheme. Apply the theme once, before creating the application's forms.
+
+### Borders
+
+**Control borders** and **Popup menu border** can each use the scheme, native Windows styling, palette colors, or no outline. Palette is the default in the built-in schemes. Control borders respect controls set to have no border. `Colors[COLOR_ACTIVEBORDER]` sets the normal control outline and `Colors[COLOR_HIGHLIGHT]` sets the focused outline where supported.
+
+The [control borders](examples/controlborders) and [popup menu borders](examples/popupmenuborders) examples restart when you apply a setting. Existing scheme files can still use `BorderStyleOverride`. An explicit `ControlBorderStyle` takes precedence.
+
+### Widgetsets
+
+The border and checkbox options apply to Win32. Qt uses the same scheme colors through its Fusion style when dark mode is enabled. It uses Qt's own borders and indicators.
 
 ## License
 GNU Lesser General Public License as published by the Free Software Foundation either version 2.1

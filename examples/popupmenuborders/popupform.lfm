@@ -18,16 +18,25 @@ object MainForm: TMainForm
     Left = 130
     Height = 23
     Top = 14
-    Width = 220
+    Width = 160
     ItemIndex = 0
     Items.Strings = (
-      'Palette'
+      'Use color scheme'
       'Native'
+      'Palette'
       'None'
     )
     Style = csDropDownList
-    OnChange = StyleListChange
     TabOrder = 0
+  end
+  object ApplyButton: TButton
+    Left = 300
+    Height = 23
+    Top = 14
+    Width = 68
+    Caption = 'Apply'
+    OnClick = ApplyButtonClick
+    TabOrder = 1
   end
   object MenuBar: TMainMenu
     object HelpMenu: TMenuItem

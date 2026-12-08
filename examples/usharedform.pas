@@ -6,7 +6,7 @@ interface
 
 uses
    Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, StdCtrls,
-   Menus, ComCtrls, Spin, uWin32WidgetSetDark,uDarkStyleSchemes,uMetaDarkStyle;
+   Menus, ComCtrls, Spin;
 
 type
 
@@ -66,9 +66,7 @@ implementation
 
 procedure TForm1.Button1Click(Sender: TObject);
 begin
-  SetColorsScheme(DefaultWhite);
-  MetaDarkFormChanged(self);
-  Invalidate;
+  ShowMessage('This dialog uses the current theme.');
 end;
 
 end.

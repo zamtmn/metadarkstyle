@@ -5,13 +5,13 @@ unit PopupForm;
 interface
 
 uses
-  Classes, Forms, StdCtrls, Menus, uDarkStyleParams, uDarkStyleSchemes,
-  uWin32WidgetSetDark;
+  Classes, Forms, StdCtrls, Menus;
 
 type
   TMainForm = class(TForm)
     StyleList: TComboBox;
     StyleLabel: TLabel;
+    ApplyButton: TButton;
     MenuBar: TMainMenu;
     HelpMenu: TMenuItem;
     HelpTopics: TMenuItem;
@@ -22,7 +22,7 @@ type
     ContextMenu: TPopupMenu;
     ContextOpen: TMenuItem;
     ContextClose: TMenuItem;
-    procedure StyleListChange(Sender: TObject);
+    procedure ApplyButtonClick(Sender: TObject);
   end;
 
 var
@@ -30,19 +30,25 @@ var
 
 implementation
 
+uses
+  SysUtils, LazUTF8, UTF8Process;
+
 {$R *.lfm}
 
-procedure TMainForm.StyleListChange(Sender: TObject);
-const
-  BorderStyles: array[0..2] of TPopupMenuBorderStyle =
-    (pmbsPalette, pmbsNative, pmbsNone);
+procedure TMainForm.ApplyButtonClick(Sender: TObject);
 var
-  Scheme: TDSColors;
+  Demo: TProcessUTF8;
 begin
   if StyleList.ItemIndex < 0 then Exit;
-  Scheme := DefaultDark;
-  Scheme.DrawControl.PopupMenuBorderStyle := BorderStyles[StyleList.ItemIndex];
-  SetColorsScheme(Scheme);
+  Demo := TProcessUTF8.Create(nil);
+  try
+    Demo.Executable := ParamStrUTF8(0);
+    Demo.Parameters.Add(IntToStr(StyleList.ItemIndex));
+    Demo.Execute;
+  finally
+    Demo.Free;
+  end;
+  Close;
 end;
 
 end.

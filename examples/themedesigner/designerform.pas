@@ -11,7 +11,7 @@ uses
 type
   TThemeDesignerForm = class(TForm)
     FileBar, ColorBar: TPanel;
-    PresetList, ControlBorderList, PopupBorderList, ExpandSignList: TComboBox;
+    PresetList, ControlBorderList, PopupBorderList, ExpandSignList, TabSurfaceList: TComboBox;
     NewButton, OpenButton, SaveButton, CloneButton, PreviewButton: TButton;
     PickButton: TButton;
     Pages: TPageControl;
@@ -19,6 +19,7 @@ type
     ColorsGrid: TStringGrid;
     HexEdit: TEdit;
     HexLabel, ControlBorderLabel, PopupBorderLabel, ExpandSignLabel: TLabel;
+    TabSurfaceLabel: TLabel;
     ScrollbarsCheck, PushButtonsCheck, ComboBoxesCheck, TreeViewsCheck: TCheckBox;
     IndicatorsCheck, BoldCheck, TreeSelectionCheck, LegacyBordersCheck: TCheckBox;
     OpenDialog: TOpenDialog;
@@ -132,6 +133,8 @@ begin
       TreeSelectionCheck.Checked := TreeViewDisableHideSelection;
       ControlBorderList.ItemIndex := Ord(ControlBorderStyle);
       PopupBorderList.ItemIndex := Ord(PopupMenuBorderStyle);
+      TabSurfaceList.ItemIndex := Ord(TabSurfaceStyle);
+      TabSurfaceList.Enabled := ControlBorderStyle in [cbrsPalette, cbrsNone];
       LegacyBordersCheck.Checked := BorderStyleOverride;
       LegacyBordersCheck.Enabled := ControlBorderStyle = cbrsDefault;
       if TreeViewExpandSignOverride then
@@ -383,6 +386,8 @@ begin
     TreeViewDisableHideSelection := TreeSelectionCheck.Checked;
     ControlBorderStyle := TDarkControlBorderStyle(ControlBorderList.ItemIndex);
     PopupMenuBorderStyle := TPopupMenuBorderStyle(PopupBorderList.ItemIndex);
+    TabSurfaceStyle := TTabSurfaceStyle(TabSurfaceList.ItemIndex);
+    TabSurfaceList.Enabled := ControlBorderStyle in [cbrsPalette, cbrsNone];
     BorderStyleOverride := LegacyBordersCheck.Checked;
     LegacyBordersCheck.Enabled := ControlBorderStyle = cbrsDefault;
     TreeViewExpandSignOverride := ExpandSignList.ItemIndex > 0;

@@ -102,6 +102,9 @@ begin
         GetEnumName(TypeInfo(TDarkControlBorderStyle), Ord(ControlBorderStyle)) + ';');
       Lines.Add('  PopupMenuBorderStyle := ' +
         GetEnumName(TypeInfo(TPopupMenuBorderStyle), Ord(PopupMenuBorderStyle)) + ';');
+      if TabSurfaceStyle <> tssDefault then
+        Lines.Add('  TabSurfaceStyle := ' +
+          GetEnumName(TypeInfo(TTabSurfaceStyle), Ord(TabSurfaceStyle)) + ';');
     end;
     Lines.Add('end.');
 

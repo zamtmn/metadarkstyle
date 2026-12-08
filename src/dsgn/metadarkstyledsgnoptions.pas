@@ -40,7 +40,7 @@ type
       DefaultAppMode:TAppModeOpt=amOptAllowDark;
       DefaultColorScheme:String='Dark';
       DefaultButtonIndicatorStyle:TButtonIndicatorStyle=bisScheme;
-      DefaultBoldCheckBoxMark:Boolean=True;
+      DefaultBoldCheckBoxMark:Boolean=False;
     var
       FAppMode:TAppModeOpt;
       FColorScheme:String;

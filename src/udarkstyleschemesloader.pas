@@ -37,6 +37,7 @@ type
           IdBoldCheckBoxMark,
           IdPopupMenuBorderStyle,
           IdControlBorderStyle,
+          IdTabSurfaceStyle,
           IdCOLOR_SCROLLBAR,
           IdCOLOR_BACKGROUND,
           IdCOLOR_ACTIVECAPTION,
@@ -87,6 +88,7 @@ const
   'BOLDCHECKBOXMARK',
   'POPUPMENUBORDERSTYLE',
   'CONTROLBORDERSTYLE',
+  'TABSURFACESTYLE',
   'COLOR_SCROLLBAR',
   'COLOR_BACKGROUND',
   'COLOR_ACTIVECAPTION',
@@ -383,6 +385,15 @@ IdCustomDrawCheckBoxRadioButtons:SetBoolean(DSC.DrawControl.CustomDrawCheckBoxRa
                              [Ass.Right.SourceLinenumber]);
                          DSC.DrawControl.ControlBorderStyle:=TDarkControlBorderStyle(i);
                          ExplicitBorder:=True;
+                       end;
+          IdTabSurfaceStyle:begin
+                         i:=-1;
+                         if Ass.Right.Kind=pekIdent then
+                           i:=GetEnumValue(TypeInfo(TTabSurfaceStyle),TPrimitiveExpr(Ass.Right).Value);
+                         if i<0 then
+                           raise Exception.CreateFmt('Error in line %d (expected tssDefault, tssLighter or tssDarker)',
+                             [Ass.Right.SourceLinenumber]);
+                         DSC.DrawControl.TabSurfaceStyle:=TTabSurfaceStyle(i);
                        end;
 IdTreeViewDisableHideSelection:SetBoolean(DSC.DrawControl.TreeViewDisableHideSelection,Ass.Right);
       else

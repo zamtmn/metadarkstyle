@@ -26,6 +26,8 @@ resourcestring
   RSBorderNative='Native';
   RSBorderPalette='Palette';
   RSBorderNone='None';
+  RSSurfaceLighter='Lighter';
+  RSSurfaceDarker='Darker';
 
 type
   TAppModeOpt=(amOptAllowDark,amOptForceDark,amOptForceLight);
@@ -41,6 +43,8 @@ const
     RSIndicatorScheme,RSBorderNative,RSBorderPalette,RSBorderNone);
   ControlBorderStyleNames:array[TDarkControlBorderStyle] of String=(
     RSIndicatorScheme,RSBorderNative,RSBorderPalette,RSBorderNone);
+  TabSurfaceStyleNames:array[TTabSurfaceStyle] of String=(
+    RSIndicatorScheme,RSSurfaceLighter,RSSurfaceDarker);
 
 type
 
@@ -53,6 +57,7 @@ type
       DefaultCheckMark:TMetaDarkStyleCheckMark=mcmScheme;
       DefaultPopupMenuBorderSetting:TPopupMenuBorderSetting=pmbScheme;
       DefaultControlBorderStyle:TDarkControlBorderStyle=cbrsDefault;
+      DefaultTabSurfaceStyle:TTabSurfaceStyle=tssDefault;
     var
       FAppMode:TAppModeOpt;
       FColorScheme:String;
@@ -60,6 +65,7 @@ type
       FCheckMark:TMetaDarkStyleCheckMark;
       FPopupMenuBorderSetting:TPopupMenuBorderSetting;
       FControlBorderStyle:TDarkControlBorderStyle;
+      FTabSurfaceStyle:TTabSurfaceStyle;
       FChangeStamp:Integer;
       FLastSavedChangeStamp:Integer;
     procedure SetAppMode(AValue:TAppModeOpt);
@@ -68,6 +74,7 @@ type
     procedure SetCheckMark(AValue:TMetaDarkStyleCheckMark);
     procedure SetPopupMenuBorderSetting(AValue:TPopupMenuBorderSetting);
     procedure SetControlBorderStyle(AValue:TDarkControlBorderStyle);
+    procedure SetTabSurfaceStyle(AValue:TTabSurfaceStyle);
     function GetModified:Boolean;
     procedure SetModified(AValue: Boolean);
     function Str2AppModeOpt(str:string):TAppModeOpt;
@@ -88,6 +95,7 @@ type
     property CheckMark:TMetaDarkStyleCheckMark read FCheckMark write SetCheckMark;
     property PopupMenuBorderSetting:TPopupMenuBorderSetting read FPopupMenuBorderSetting write SetPopupMenuBorderSetting;
     property ControlBorderStyle:TDarkControlBorderStyle read FControlBorderStyle write SetControlBorderStyle;
+    property TabSurfaceStyle:TTabSurfaceStyle read FTabSurfaceStyle write SetTabSurfaceStyle;
   end;
 
 const
@@ -155,6 +163,13 @@ begin
   IncreaseChangeStamp;
 end;
 
+procedure TMetaDarkStyleDSGNOptions.SetTabSurfaceStyle(AValue:TTabSurfaceStyle);
+begin
+  if FTabSurfaceStyle=AValue then Exit;
+  FTabSurfaceStyle:=AValue;
+  IncreaseChangeStamp;
+end;
+
 constructor TMetaDarkStyleDSGNOptions.Create;
 begin
   FAppMode:=DefaultAppMode;
@@ -163,6 +178,7 @@ begin
   FCheckMark:=DefaultCheckMark;
   FPopupMenuBorderSetting:=DefaultPopupMenuBorderSetting;
   FControlBorderStyle:=DefaultControlBorderStyle;
+  FTabSurfaceStyle:=DefaultTabSurfaceStyle;
   FChangeStamp:=LUInvalidChangeStamp+1;
   FLastSavedChangeStamp:=FChangeStamp;
 end;
@@ -202,6 +218,7 @@ begin
     Cfg.DeletePath('BoldCheckBoxMark');
     Cfg.SetDeleteValue('PopupMenuBorderStyle/Value',Ord(PopupMenuBorderSetting),Ord(DefaultPopupMenuBorderSetting));
     Cfg.SetDeleteValue('ControlBorderStyle/Value',Ord(ControlBorderStyle),Ord(DefaultControlBorderStyle));
+    Cfg.SetDeleteValue('TabSurfaceStyle/Value',Ord(TabSurfaceStyle),Ord(DefaultTabSurfaceStyle));
   finally
     Cfg.Free;
   end;
@@ -224,6 +241,7 @@ var
   CheckMarkIndex: Integer;
   BorderSetting: Integer;
   BorderStyle: Integer;
+  TabSurface: Integer;
   LegacyCheckMark: String;
 begin
   Cfg := GetIDEConfigStorage(AFilename,True);
@@ -261,6 +279,12 @@ begin
       ControlBorderStyle:= TDarkControlBorderStyle(BorderStyle)
     else
       ControlBorderStyle:= DefaultControlBorderStyle;
+    TabSurface:= Cfg.GetValue('TabSurfaceStyle/Value',Ord(DefaultTabSurfaceStyle));
+    if (TabSurface >= Ord(Low(TTabSurfaceStyle))) and
+       (TabSurface <= Ord(High(TTabSurfaceStyle))) then
+      TabSurfaceStyle:= TTabSurfaceStyle(TabSurface)
+    else
+      TabSurfaceStyle:= DefaultTabSurfaceStyle;
   finally
     Cfg.Free;
   end;

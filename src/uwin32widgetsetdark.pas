@@ -2682,14 +2682,17 @@ function DrawTabBackground(Theme: HTHEME; DC: HDC; Part, State: Integer;
   const Bounds: TRect; ClipRect: PRECT): HRESULT;
 var
   ARect: TRect;
-  AColor: TColor;
+  AColor, SelectedColor, PaneColor: TColor;
   ALight: TColor;
   LCanvas: TCanvas;
   SavedDC: Integer;
   BorderStyle: TDarkControlBorderStyle;
+  DarkerSurface: Boolean;
 begin
   Result:= S_OK;
   BorderStyle:= DrawControl.ControlBorderStyle;
+  DarkerSurface:= (BorderStyle in [cbrsPalette, cbrsNone]) and
+    (DrawControl.TabSurfaceStyle = tssDarker);
   if (BorderStyle = cbrsNative) and (lstrcmpiW(VSCLASS_DARK_TAB, VSCLASS_DARK_TAB2) = 0) and
      DrawNativeDarkBackground(Theme, VSCLASS_DARK_TAB, DC, Part, State, Bounds, ClipRect) then Exit;
 
@@ -2702,6 +2705,12 @@ begin
     LCanvas.Handle:= DC;
 
     AColor:= SysColor[COLOR_BTNFACE];
+    SelectedColor:= Lighter(AColor, 176);
+    PaneColor:= AColor;
+    if DarkerSurface then
+      SelectedColor:= PaneColor
+    else if BorderStyle in [cbrsPalette, cbrsNone] then
+      PaneColor:= SelectedColor;
     if BorderStyle = cbrsPalette then
       ALight:= SysColor[COLOR_ACTIVEBORDER]
     else
@@ -2721,11 +2730,12 @@ begin
         // Fill tab inside
         if (State <> TIS_SELECTED) then
         begin
-          if State <> TIS_HOT then
-            LCanvas.Brush.Color:= Lighter(AColor, 117)
-          else begin
-            LCanvas.Brush.Color:= Lighter(AColor, 200);
-          end;
+          if State = TIS_HOT then
+            LCanvas.Brush.Color:= Lighter(AColor, 200)
+          else if DarkerSurface then
+            LCanvas.Brush.Color:= Darker(AColor, 117)
+          else
+            LCanvas.Brush.Color:= Lighter(AColor, 117);
         end
         else begin
           if BorderStyle in [cbrsDefault, cbrsNative] then
@@ -2733,7 +2743,7 @@ begin
             Dec(ARect.Bottom);
             InflateRect(ARect, -1, -1);
           end;
-          LCanvas.Brush.Color:= Lighter(AColor, 176);
+          LCanvas.Brush.Color:= SelectedColor;
         end;
         LCanvas.FillRect(ARect);
         if BorderStyle = cbrsNone then Exit;
@@ -2766,7 +2776,7 @@ begin
       TABP_PANE:
       begin
         // Draw tab pane border
-        LCanvas.Brush.Color:= AColor;
+        LCanvas.Brush.Color:= PaneColor;
         if BorderStyle <> cbrsNone then
         begin
           LCanvas.Pen.Color:= ALight;
@@ -2778,7 +2788,7 @@ begin
       TABP_BODY:
         if BorderStyle <> cbrsDefault then
         begin
-          LCanvas.Brush.Color:= AColor;
+          LCanvas.Brush.Color:= PaneColor;
           LCanvas.FillRect(Bounds);
         end;
     end;

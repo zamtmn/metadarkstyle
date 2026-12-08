@@ -30,6 +30,8 @@ type
     ControlBorderLabel: TLabel;
     TabSurfaceComboBox: TComboBox;
     TabSurfaceLabel: TLabel;
+    AlwaysUseNativeCheckBox: TCheckBox;
+    LightFormDesignerCheckBox: TCheckBox;
     Label1: TLabel;
     Label2: TLabel;
     procedure IndicatorStyleChange(Sender: TObject);
@@ -72,6 +74,9 @@ var
   TabSurface:TTabSurfaceStyle;
   itr:TSchemes.TIterator;
 begin
+  {$IFNDEF LCLWin32}
+  LightFormDesignerCheckBox.Enabled:=False;
+  {$ENDIF}
   PAMComboBox.Items.Clear;
   for i:=low(AppModeOptStr) to high(AppModeOptStr) do
     PAMComboBox.Items.Add(AppModeOptLocalizedStr[i]);
@@ -123,6 +128,8 @@ begin
     MetaDarkStyleDSGNOpt.ControlBorderStyle:=TDarkControlBorderStyle(ControlBorderComboBox.ItemIndex);
   if TabSurfaceComboBox.ItemIndex >= 0 then
     MetaDarkStyleDSGNOpt.TabSurfaceStyle:=TTabSurfaceStyle(TabSurfaceComboBox.ItemIndex);
+  MetaDarkStyleDSGNOpt.AlwaysUseNative:=AlwaysUseNativeCheckBox.Checked;
+  MetaDarkStyleDSGNOpt.LightFormDesigner:=LightFormDesignerCheckBox.Checked;
   if MetaDarkStyleDSGNOpt.Modified then
     MetaDarkStyleDSGNOpt.SaveSafe;
 end;
@@ -135,6 +142,8 @@ begin
   PopupMenuBorderComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.PopupMenuBorderSetting);
   ControlBorderComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.ControlBorderStyle);
   TabSurfaceComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.TabSurfaceStyle);
+  AlwaysUseNativeCheckBox.Checked:=MetaDarkStyleDSGNOpt.AlwaysUseNative;
+  LightFormDesignerCheckBox.Checked:=MetaDarkStyleDSGNOpt.LightFormDesigner;
   CSComboBox.ItemIndex:=CSComboBox.Items.IndexOf(MetaDarkStyleDSGNOpt.ColorScheme);
   if CSComboBox.ItemIndex < 0 then
     CSComboBox.ItemIndex:=0;

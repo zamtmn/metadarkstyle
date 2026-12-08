@@ -67,6 +67,8 @@ type
       FPopupMenuBorderSetting:TPopupMenuBorderSetting;
       FControlBorderStyle:TDarkControlBorderStyle;
       FTabSurfaceStyle:TTabSurfaceStyle;
+      FAlwaysUseNative:Boolean;
+      FLightFormDesigner:Boolean;
       FChangeStamp:Integer;
       FLastSavedChangeStamp:Integer;
     procedure SetAppMode(AValue:TAppModeOpt);
@@ -76,6 +78,8 @@ type
     procedure SetPopupMenuBorderSetting(AValue:TPopupMenuBorderSetting);
     procedure SetControlBorderStyle(AValue:TDarkControlBorderStyle);
     procedure SetTabSurfaceStyle(AValue:TTabSurfaceStyle);
+    procedure SetAlwaysUseNative(AValue:Boolean);
+    procedure SetLightFormDesigner(AValue:Boolean);
     function GetModified:Boolean;
     procedure SetModified(AValue: Boolean);
     function Str2AppModeOpt(str:string):TAppModeOpt;
@@ -97,6 +101,8 @@ type
     property PopupMenuBorderSetting:TPopupMenuBorderSetting read FPopupMenuBorderSetting write SetPopupMenuBorderSetting;
     property ControlBorderStyle:TDarkControlBorderStyle read FControlBorderStyle write SetControlBorderStyle;
     property TabSurfaceStyle:TTabSurfaceStyle read FTabSurfaceStyle write SetTabSurfaceStyle;
+    property AlwaysUseNative:Boolean read FAlwaysUseNative write SetAlwaysUseNative;
+    property LightFormDesigner:Boolean read FLightFormDesigner write SetLightFormDesigner;
   end;
 
 const
@@ -171,6 +177,20 @@ begin
   IncreaseChangeStamp;
 end;
 
+procedure TMetaDarkStyleDSGNOptions.SetAlwaysUseNative(AValue:Boolean);
+begin
+  if FAlwaysUseNative=AValue then Exit;
+  FAlwaysUseNative:=AValue;
+  IncreaseChangeStamp;
+end;
+
+procedure TMetaDarkStyleDSGNOptions.SetLightFormDesigner(AValue:Boolean);
+begin
+  if FLightFormDesigner=AValue then Exit;
+  FLightFormDesigner:=AValue;
+  IncreaseChangeStamp;
+end;
+
 constructor TMetaDarkStyleDSGNOptions.Create;
 begin
   FAppMode:=DefaultAppMode;
@@ -220,6 +240,8 @@ begin
     Cfg.SetDeleteValue('PopupMenuBorderStyle/Value',Ord(PopupMenuBorderSetting),Ord(DefaultPopupMenuBorderSetting));
     Cfg.SetDeleteValue('ControlBorderStyle/Value',Ord(ControlBorderStyle),Ord(DefaultControlBorderStyle));
     Cfg.SetDeleteValue('TabSurfaceStyle/Value',Ord(TabSurfaceStyle),Ord(DefaultTabSurfaceStyle));
+    Cfg.SetDeleteValue('AlwaysUseNative/Value',AlwaysUseNative,False);
+    Cfg.SetDeleteValue('LightFormDesigner/Value',LightFormDesigner,False);
   finally
     Cfg.Free;
   end;
@@ -249,6 +271,8 @@ begin
   try
     AppMode:= Str2AppModeOpt(Cfg.GetValue('AppMode/Value',AppModeOptStr[DefaultAppMode]));
     ColorScheme:= Cfg.GetValue('ColorScheme/Value',DefaultColorScheme);
+    AlwaysUseNative:= Cfg.GetValue('AlwaysUseNative/Value',False);
+    LightFormDesigner:= Cfg.GetValue('LightFormDesigner/Value',False);
     CheckMarkIndex:= Cfg.GetValue('CheckMark/Value',-1);
     CheckMark:=DefaultCheckMark;
     if (CheckMarkIndex >= Ord(Low(TMetaDarkStyleCheckMark))) and

@@ -44,6 +44,12 @@
           <p>Use the color scheme's setting, the native Windows indicators, or the MetaDarkStyle indicators.</p>
         </descr>
       </element>
+      <element name="TMetaDarkStyle.AlwaysUseNative">
+        <short>Prefers the platform's native control appearance.</short>
+        <descr>
+          <p>On Win32, native dark drawing takes precedence where it is available. The color scheme still supplies the palette and fallback drawing. On Qt for Windows, this keeps the platform's current Qt style and palette.</p>
+        </descr>
+      </element>
       <element name="TMetaDarkStyle.CheckMark">
         <short>Sets the weight of the native Windows checkbox check mark.</short>
         <descr>

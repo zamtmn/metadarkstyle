@@ -34,6 +34,8 @@ MetaDarkStyle adds dark theme to LCL/QT apps under Windows 10 or later.
 5. Restart the IDE and you should be seeing your IDE in dark mode
 6. Go to **Tools > Options > Environment > Dark Style** to configure the IDE. Restart Lazarus to apply changes.
 
+**Use light form designer** shows forms in the native Windows light style while the IDE stays dark. **Always use native** prefers native control drawing where available.
+
 ## Use in an application
 
 Install `metadarkstyle.lpk` and add `TMetaDarkStyle` from the MetaDarkStyle palette to a data module. In Project Options > Forms, auto-create that module before the main form.
@@ -41,6 +43,8 @@ Install `metadarkstyle.lpk` and add `TMetaDarkStyle` from the MetaDarkStyle pale
 Set `AppMode` and `ColorScheme` in the Object Inspector. The default app mode follows Windows at startup. For a custom palette, set `SchemeFile` to a `.darkstylecolors` file. Relative paths start at the executable's directory.
 
 You can also create the component in Pascal, set its properties, and call `Apply` before creating your forms.
+
+Set `AlwaysUseNative` to prefer native Win32 control drawing where available. On Qt for Windows it keeps the current Qt style and palette.
 
 ### Win32 options
 

@@ -230,4 +230,34 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     Caption = 'Tab surface'
     FocusControl = TabSurfaceComboBox
   end
+  object AlwaysUseNativeCheckBox: TCheckBox
+    AnchorSideLeft.Control = Owner
+    AnchorSideTop.Control = TabSurfaceComboBox
+    AnchorSideTop.Side = asrBottom
+    Left = 6
+    Height = 29
+    Top = 279
+    Width = 400
+    BorderSpacing.Left = 6
+    BorderSpacing.Top = 6
+    Caption = 'Always use native (restart required)'
+    Hint = 'Prefer native controls where the platform supports them.'
+    ShowHint = True
+    TabOrder = 7
+  end
+  object LightFormDesignerCheckBox: TCheckBox
+    AnchorSideLeft.Control = Owner
+    AnchorSideTop.Control = AlwaysUseNativeCheckBox
+    AnchorSideTop.Side = asrBottom
+    Left = 6
+    Height = 29
+    Top = 314
+    Width = 400
+    BorderSpacing.Left = 6
+    BorderSpacing.Top = 6
+    Caption = 'Use light form designer (restart required)'
+    Hint = 'Show designed forms and controls in the native Windows light style.'
+    ShowHint = True
+    TabOrder = 8
+  end
 end

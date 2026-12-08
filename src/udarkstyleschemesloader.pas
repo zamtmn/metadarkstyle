@@ -391,7 +391,7 @@ IdCustomDrawCheckBoxRadioButtons:SetBoolean(DSC.DrawControl.CustomDrawCheckBoxRa
                          if Ass.Right.Kind=pekIdent then
                            i:=GetEnumValue(TypeInfo(TTabSurfaceStyle),TPrimitiveExpr(Ass.Right).Value);
                          if i<0 then
-                           raise Exception.CreateFmt('Error in line %d (expected tssDefault, tssLighter or tssDarker)',
+                           raise Exception.CreateFmt('Error in line %d (invalid TabSurfaceStyle)',
                              [Ass.Right.SourceLinenumber]);
                          DSC.DrawControl.TabSurfaceStyle:=TTabSurfaceStyle(i);
                        end;

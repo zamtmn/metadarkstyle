@@ -173,4 +173,3 @@ object MainForm: TMainForm
     TabOrder = 13
   end
 end
-

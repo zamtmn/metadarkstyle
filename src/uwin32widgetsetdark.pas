@@ -57,10 +57,11 @@ uses
   UxTheme, Win32Themes, ExtCtrls, WSMenus, JwaWinGDI, FPImage, Math, uDarkStyle,
   WSComCtrls, CommCtrl, uImport, WSForms, Win32WSButtons, Buttons, Win32Extra,
   Win32WSForms, Win32WSSpin, WSSpin, Spin, Win32WSMenus, Dialogs, GraphUtil,
-  gmap, gutil, TmSchema, InterfaceBase;
+  gmap, gutil, TmSchema, InterfaceBase, Grids;
 
 type
   TCustomGroupBoxDark = class(TCustomGroupBox);
+  TCustomGridAccess = class(TCustomGrid);
 
 type
 
@@ -765,6 +766,13 @@ begin
         ExpandSignColor:= SysColor[COLOR_GRAYTEXT];
       end;
     end;
+    if AWinControl is TCustomGrid then
+      with TCustomGridAccess(AWinControl) do
+        if Flat and (BorderStyle = bsSingle) then
+          case DrawControl.ControlBorderStyle of
+            cbrsPalette: BorderColor:= clGrayText;
+            cbrsNone: BorderStyle:= bsNone;
+          end;
   end;
 
   Result:= inherited CreateHandle(AWinControl, AParams);
@@ -1323,6 +1331,9 @@ begin
   Result:= TrampolineDrawThemeBackground(hTheme, DC, Part, State, Bounds, ClipRect);
 end;
 
+function DrawTabBackground(Theme: HTHEME; DC: HDC; Part, State: Integer;
+  const Bounds: TRect; ClipRect: PRECT): HRESULT; forward;
+
 {
   Draws the border and fill defined by the visual style for the specified control part
 }
@@ -1604,6 +1615,9 @@ begin
     DrawEdit(hTheme,hdc,iPartId,iStateId,pRect,pClipRect)
   else if (hTheme = Win32Theme.Theme[teRebar]) then
     DrawRebar(hTheme,hdc,iPartId,iStateId,pRect,pClipRect)
+  else if (iPartId in [TABP_PANE, TABP_BODY]) and
+          (DrawControl.ControlBorderStyle <> cbrsDefault) and IsTheme(hTheme, teTab) then
+    Exit(DrawTabBackground(0, hdc, iPartId, iStateId, pRect, pClipRect))
 
   else if (hTheme = Win32Theme.Theme[teTreeview]) and DrawControl.CustomDrawTreeViews then
     DrawTreeView(hTheme,hdc,iPartId,iStateId,pRect,pClipRect)
@@ -2720,22 +2734,48 @@ end;
 
 
 
-procedure DrawTabControl(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
-  pClipRect: PRECT);
+function DrawTabBackground(Theme: HTHEME; DC: HDC; Part, State: Integer;
+  const Bounds: TRect; ClipRect: PRECT): HRESULT;
 var
   ARect: TRect;
   AColor: TColor;
   ALight: TColor;
   LCanvas: TCanvas;
+  SavedDC: Integer;
+  BorderStyle: TDarkControlBorderStyle;
+  NativeTheme: HTHEME;
 begin
+  Result:= S_OK;
+  BorderStyle:= DrawControl.ControlBorderStyle;
+  if (BorderStyle = cbrsNative) and (lstrcmpiW(VSCLASS_DARK_TAB, VSCLASS_DARK_TAB2) = 0) then
+  begin
+    NativeTheme:= Theme;
+    if NativeTheme = 0 then
+      NativeTheme:= TrampolineOpenThemeData(0, VSCLASS_DARK_TAB);
+    if NativeTheme <> 0 then
+      try
+        if IsThemePartDefined(NativeTheme, Part, State) and
+           (TrampolineDrawThemeBackground(NativeTheme, DC, Part, State, Bounds, ClipRect) = S_OK) then
+          Exit;
+      finally
+        if Theme = 0 then CloseThemeData(NativeTheme);
+      end;
+  end;
+
   LCanvas:= TCanvas.Create;
+  SavedDC:= SaveDC(DC);
   try
-    LCanvas.Handle:= hdc;
+    if Assigned(ClipRect) then
+      IntersectClipRect(DC, ClipRect^.Left, ClipRect^.Top, ClipRect^.Right, ClipRect^.Bottom);
+    LCanvas.Handle:= DC;
 
     AColor:= SysColor[COLOR_BTNFACE];
-    ALight:= Lighter(AColor, 160);
+    if BorderStyle = cbrsPalette then
+      ALight:= SysColor[COLOR_GRAYTEXT]
+    else
+      ALight:= Lighter(AColor, 160);
 
-    case iPartId of
+    case Part of
       TABP_TABITEM,
       TABP_TABITEMLEFTEDGE,
       TABP_TABITEMBOTHEDGE,
@@ -2745,59 +2785,75 @@ begin
       TABP_TOPTABITEMBOTHEDGE,
       TABP_TOPTABITEMRIGHTEDGE:
       begin
-        ARect:= pRect;
+        ARect:= Bounds;
         // Fill tab inside
-        if (iStateId <> TIS_SELECTED) then
+        if (State <> TIS_SELECTED) then
         begin
-          if iStateId <> TIS_HOT then
+          if State <> TIS_HOT then
             LCanvas.Brush.Color:= Lighter(AColor, 117)
           else begin
             LCanvas.Brush.Color:= Lighter(AColor, 200);
           end;
         end
         else begin
-          Dec(ARect.Bottom);
-          InflateRect(ARect, -1, -1);
+          if BorderStyle in [cbrsDefault, cbrsNative] then
+          begin
+            Dec(ARect.Bottom);
+            InflateRect(ARect, -1, -1);
+          end;
           LCanvas.Brush.Color:= Lighter(AColor, 176);
         end;
         LCanvas.FillRect(ARect);
+        if BorderStyle = cbrsNone then Exit;
         LCanvas.Pen.Color:= ALight;
 
-        if iPartId in [TABP_TABITEMLEFTEDGE, TABP_TABITEMBOTHEDGE,
+        if Part in [TABP_TABITEMLEFTEDGE, TABP_TABITEMBOTHEDGE,
                        TABP_TOPTABITEMLEFTEDGE, TABP_TOPTABITEMBOTHEDGE] then
         begin
           // Draw left border
-          LCanvas.Line(pRect.Left, pRect.Top, pRect.Left, pRect.Bottom);
+          LCanvas.Line(Bounds.Left, Bounds.Top, Bounds.Left, Bounds.Bottom);
         end;
 
-        if (iStateId <> TIS_SELECTED) then
+        if (State <> TIS_SELECTED) then
         begin
           // Draw right border
-          LCanvas.Line(pRect.Right - 1, pRect.Top, pRect.Right - 1, pRect.Bottom)
+          LCanvas.Line(Bounds.Right - 1, Bounds.Top, Bounds.Right - 1, Bounds.Bottom)
         end
         else begin
           // Draw left border
-          if iPartId in [TABP_TABITEM, TABP_TOPTABITEM] then
+          if Part in [TABP_TABITEM, TABP_TOPTABITEM] then
           begin
-            LCanvas.Line(pRect.Left, pRect.Top, pRect.Left, pRect.Bottom - 1);
+            LCanvas.Line(Bounds.Left, Bounds.Top, Bounds.Left, Bounds.Bottom - 1);
           end;
           // Draw right border
-          LCanvas.Line(pRect.Right - 1, pRect.Top, pRect.Right - 1, pRect.Bottom - 1);
+          LCanvas.Line(Bounds.Right - 1, Bounds.Top, Bounds.Right - 1, Bounds.Bottom - 1);
         end;
         // Draw top border
-        LCanvas.Line(pRect.Left, pRect.Top, pRect.Right, pRect.Top);
+        LCanvas.Line(Bounds.Left, Bounds.Top, Bounds.Right, Bounds.Top);
       end;
       TABP_PANE:
       begin
         // Draw tab pane border
         LCanvas.Brush.Color:= AColor;
-        LCanvas.Pen.Color:= ALight;
-        LCanvas.Rectangle(pRect);
+        if BorderStyle <> cbrsNone then
+        begin
+          LCanvas.Pen.Color:= ALight;
+          LCanvas.Rectangle(Bounds);
+        end
+        else
+          LCanvas.FillRect(Bounds);
       end;
+      TABP_BODY:
+        if BorderStyle <> cbrsDefault then
+        begin
+          LCanvas.Brush.Color:= AColor;
+          LCanvas.FillRect(Bounds);
+        end;
     end;
   finally
     LCanvas.Handle:= 0;
     LCanvas.Free;
+    RestoreDC(DC, SavedDC);
   end;
 end;
 
@@ -3001,7 +3057,7 @@ begin
         end
         else if SameText(ClassName, VSCLASS_DARK_TAB) then
         begin
-          DrawTabControl(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
+          Exit(DrawTabBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect));
         end
         else if SameText(ClassName, VSCLASS_PROGRESS) or SameText(ClassName, VSCLASS_PROGRESS_INDER) then
         begin

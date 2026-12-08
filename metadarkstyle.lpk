@@ -22,6 +22,11 @@
         <UnitName Value="uMetaDarkStyle"/>
       </Item>
       <Item>
+        <Filename Value="src\umetadarkstylecomponent.pas"/>
+        <HasRegisterProc Value="True"/>
+        <UnitName Value="uMetaDarkStyleComponent"/>
+      </Item>
+      <Item>
         <Filename Value="src\udarkstyleparams.pas"/>
         <UnitName Value="uDarkStyleParams"/>
       </Item>

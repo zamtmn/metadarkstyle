@@ -32,8 +32,6 @@ resourcestring
 
 type
   TAppModeOpt=(amOptAllowDark,amOptForceDark,amOptForceLight);
-  TButtonIndicatorStyle=(bisScheme,bisWindows,bisMetaDarkStyle);
-  TPopupMenuBorderSetting=(pmbScheme,pmbNative,pmbPalette,pmbNone);
 
 const
   AppModeOptStr:array[TAppModeOpt] of String=(amOptAllowDarkName,amOptForceDarkName,amOptForceLightName);

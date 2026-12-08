@@ -20,15 +20,27 @@ uses
 {$ENDIF}
 
 {$IFDEF WINDOWS}
-procedure ApplyMetaDarkStyle(const CS:TDSColors);
+procedure ApplyMetaDarkStyle(const CS:TDSColors); overload;
+procedure ApplyMetaDarkStyle(const CS:TDSColors; Mode:TPreferredAppMode); overload;
 {$ENDIF}
 procedure MetaDarkFormChanged(Form: TObject);
 
 implementation
 
 {$IFDEF WINDOWS}
+var
+  StyleInitialized: Boolean;
+
 procedure ApplyMetaDarkStyle(const CS:TDSColors);
 begin
+  ApplyMetaDarkStyle(CS, PreferredAppMode);
+end;
+
+procedure ApplyMetaDarkStyle(const CS:TDSColors; Mode:TPreferredAppMode);
+begin
+  if StyleInitialized then Exit;
+  StyleInitialized:=True;
+  PreferredAppMode:=Mode;
   InitDarkMode;
   Initialize(CS);
   ApplyDarkStyle;

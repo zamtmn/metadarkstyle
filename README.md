@@ -40,6 +40,12 @@ In a `.darkstylecolors` file, add these settings after `Scheme`:
 
 Applications can set the same options through `DrawControl`.
 
+### Lazarus component
+
+Install `metadarkstyle.lpk` and add **TMetaDarkStyle** from the **MetaDarkStyle** component palette to the application's first auto-created data module. Put that data module before the main form in **Project Options > Forms**.
+
+Set the app mode, color scheme, checkbox appearance, and border styles in the Object Inspector. To load a `.darkstylecolors` file, set **SchemeFile**. Relative paths start at the application executable's directory. The component applies its settings at startup.
+
 ## License
 GNU Lesser General Public License as published by the Free Software Foundation either version 2.1
 of the License, or (at your option) any later version with the following modification:

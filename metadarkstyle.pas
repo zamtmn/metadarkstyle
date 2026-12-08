@@ -8,13 +8,15 @@ unit MetaDarkStyle;
 interface
 
 uses
-  uMetaDarkStyle, uDarkStyleParams, uDarkStyleSchemes, 
-  uDarkStyleSchemesLoader, uDarkStyleSchemesAdditional, LazarusPackageIntf;
+  uMetaDarkStyle, uMetaDarkStyleComponent, uDarkStyleParams,
+  uDarkStyleSchemes, uDarkStyleSchemesLoader, uDarkStyleSchemesAdditional,
+  LazarusPackageIntf;
 
 implementation
 
 procedure Register;
 begin
+  RegisterUnit('uMetaDarkStyleComponent', @uMetaDarkStyleComponent.Register);
 end;
 
 initialization

@@ -154,6 +154,12 @@ type
          var AMessage); override;
     end;
 
+    TWin32WSCustomTabControlDark = class(TWin32WSCustomTabControl)
+    published
+      class function CreateHandle(const AWinControl: TWinControl;
+            const AParams: TCreateParams): HWND; override;
+    end;
+
     { TWin32WSPopupMenuDark }
 
     TWin32WSPopupMenuDark = class(TWin32WSPopupMenu)
@@ -170,6 +176,7 @@ const
   ID_SUB_CONTROLBORDER = 7;
   ID_SUB_COMBOLISTBORDER = 9;
   ID_SUB_LIGHTDESIGNER = 10;
+  ID_SUB_TABCONTROL = 11;
 
 const
   themelib = 'uxtheme.dll';
@@ -240,6 +247,7 @@ var
 threadvar
   PaintingLightDesigner: Boolean;
   LightBackgroundForm: TCustomForm;
+  PaintingTabControl: TCustomTabControl;
 
 function IsLightDesignerControl(Control: TControl): Boolean;
 begin
@@ -347,6 +355,61 @@ begin
   Window:= HWND(Data);
   if IsLightDesignerWindow(Window) then
     SetWindowSubclass(Window, @LightDesignerWindowProc, ID_SUB_LIGHTDESIGNER, 0);
+end;
+
+function TabControlPaintProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
+  lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
+var
+  PreviousTabControl: TCustomTabControl;
+begin
+  case Msg of
+    WM_PAINT, WM_PRINT, WM_PRINTCLIENT, WM_ERASEBKGND:
+      begin
+        PreviousTabControl:= PaintingTabControl;
+        PaintingTabControl:= TCustomTabControl(dwRefData);
+        try
+          Exit(DefSubclassProc(Window, Msg, wParam, lParam));
+        finally
+          PaintingTabControl:= PreviousTabControl;
+        end;
+      end;
+    WM_NCDESTROY:
+      RemoveWindowSubclass(Window, @uWin32WidgetSetDark.TabControlPaintProc, uISubClass);
+  end;
+  Result:= DefSubclassProc(Window, Msg, wParam, lParam);
+end;
+
+class function TWin32WSCustomTabControlDark.CreateHandle(
+  const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
+begin
+  Result:= inherited CreateHandle(AWinControl, AParams);
+  if Result <> 0 then
+    SetWindowSubclass(Result, @TabControlPaintProc, ID_SUB_TABCONTROL, DWORD_PTR(AWinControl));
+end;
+
+function TabStripVisible(DC: HDC): Boolean;
+var
+  TabControl: TCustomTabControl;
+  Window: HWND;
+  Info: PWin32WindowInfo;
+begin
+  TabControl:= PaintingTabControl;
+  if TabControl = nil then
+  begin
+    Window:= WindowFromDC(DC);
+    while Window <> 0 do
+    begin
+      Info:= GetWin32WindowInfo(Window);
+      if Assigned(Info) and (Info^.WinControl is TCustomTabControl) then
+      begin
+        TabControl:= TCustomTabControl(Info^.WinControl);
+        Break;
+      end;
+      Window:= GetAncestor(Window, GA_PARENT);
+    end;
+  end;
+  Result:= (TabControl = nil) or
+    (TabControl.ShowTabs and (TabControl.TabToPageIndex(0) < TabControl.PageCount));
 end;
 
 procedure EnableDarkStyle(Window: HWND);
@@ -2313,6 +2376,9 @@ begin
   WSForms.RegisterScrollBox;
   RegisterWSComponent(TScrollBox, TWin32WSScrollBoxDark);
 
+  ComCtrls.RegisterCustomTabControl;
+  RegisterWSComponent(TCustomTabControl, TWin32WSCustomTabControlDark);
+
   RegisterCustomTrackBar;
   RegisterWSComponent(TCustomTrackBar, TWin32WSTrackBarDark);
 
@@ -2937,16 +3003,17 @@ var
   LCanvas: TCanvas;
   SavedDC: Integer;
   BorderStyle: TDarkControlBorderStyle;
-  DarkerSurface: Boolean;
+  FillTabSurface, DarkerSurface: Boolean;
 begin
   Result:= S_OK;
   BorderStyle:= DrawControl.ControlBorderStyle;
-  DarkerSurface:= (BorderStyle in [cbrsPalette, cbrsNone]) and
-    (DrawControl.TabSurfaceStyle = tssDarker);
   if (UseNativeDrawing or (BorderStyle = cbrsNative)) and
      (lstrcmpiW(VSCLASS_DARK_TAB, VSCLASS_DARK_TAB2) = 0) and
      DrawNativeDarkBackground(Theme, VSCLASS_DARK_TAB, DC, Part, State, Bounds, ClipRect) then Exit;
 
+  FillTabSurface:= (BorderStyle in [cbrsPalette, cbrsNone]) and
+    (DrawControl.TabSurfaceStyle in [tssLighter, tssDarker]) and TabStripVisible(DC);
+  DarkerSurface:= FillTabSurface and (DrawControl.TabSurfaceStyle = tssDarker);
   LCanvas:= TCanvas.Create;
   SavedDC:= SaveDC(DC);
   try
@@ -2960,8 +3027,7 @@ begin
     PaneColor:= AColor;
     if DarkerSurface then
       SelectedColor:= PaneColor
-    else if (BorderStyle in [cbrsPalette, cbrsNone]) and
-      (DrawControl.TabSurfaceStyle = tssLighter) then
+    else if FillTabSurface then
       PaneColor:= SelectedColor;
     if BorderStyle = cbrsPalette then
       ALight:= SysColor[COLOR_ACTIVEBORDER]

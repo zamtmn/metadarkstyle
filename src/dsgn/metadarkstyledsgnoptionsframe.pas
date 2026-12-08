@@ -23,6 +23,8 @@ type
     ButtonIndicatorStyleComboBox: TComboBox;
     ButtonIndicatorStyleLabel: TLabel;
     BoldCheckBoxMarkCheckBox: TCheckBox;
+    PopupMenuBorderComboBox: TComboBox;
+    PopupMenuBorderLabel: TLabel;
     Label1: TLabel;
     Label2: TLabel;
   private
@@ -55,6 +57,7 @@ procedure TDarkStyleDSGNOptionsFrame.Setup({%H-}ADialog: TAbstractOptionsEditorD
 var
   i:TAppModeOpt;
   Style:TButtonIndicatorStyle;
+  Border:TPopupMenuBorderSetting;
   itr:TSchemes.TIterator;
 begin
   PAMComboBox.Items.Clear;
@@ -63,6 +66,9 @@ begin
   ButtonIndicatorStyleComboBox.Items.Clear;
   for Style:=Low(TButtonIndicatorStyle) to High(TButtonIndicatorStyle) do
     ButtonIndicatorStyleComboBox.Items.Add(ButtonIndicatorStyleNames[Style]);
+  PopupMenuBorderComboBox.Items.Clear;
+  for Border:=Low(TPopupMenuBorderSetting) to High(TPopupMenuBorderSetting) do
+    PopupMenuBorderComboBox.Items.Add(PopupMenuBorderSettingNames[Border]);
   CSComboBox.Items.Clear;
   CSComboBox.Items.Add('Dark');
   CSComboBox.Items.Add('White');
@@ -87,6 +93,8 @@ begin
   if ButtonIndicatorStyleComboBox.ItemIndex >= 0 then
     MetaDarkStyleDSGNOpt.ButtonIndicatorStyle:=TButtonIndicatorStyle(ButtonIndicatorStyleComboBox.ItemIndex);
   MetaDarkStyleDSGNOpt.BoldCheckBoxMark:=BoldCheckBoxMarkCheckBox.Checked;
+  if PopupMenuBorderComboBox.ItemIndex >= 0 then
+    MetaDarkStyleDSGNOpt.PopupMenuBorderSetting:=TPopupMenuBorderSetting(PopupMenuBorderComboBox.ItemIndex);
   if MetaDarkStyleDSGNOpt.Modified then
     MetaDarkStyleDSGNOpt.SaveSafe;
 end;
@@ -99,6 +107,7 @@ begin
   PAMComboBox.ItemIndex:=ord(MetaDarkStyleDSGNOpt.AppMode);
   ButtonIndicatorStyleComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.ButtonIndicatorStyle);
   BoldCheckBoxMarkCheckBox.Checked:=MetaDarkStyleDSGNOpt.BoldCheckBoxMark;
+  PopupMenuBorderComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.PopupMenuBorderSetting);
   SchemeToComboSet('Dark',CSComboBox,0);
   SchemeToComboSet('White',CSComboBox,1);
   if Schemes<>nil then begin

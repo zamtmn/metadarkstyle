@@ -214,6 +214,7 @@ var
   DrawControl: TDrawControl;
   DefSubclassProc: function(hWnd: HWND; uMsg: UINT; wParam: WPARAM; lParam: LPARAM): LRESULT; stdcall;
   SetWindowSubclass: function(hWnd: HWND; pfnSubclass: SUBCLASSPROC; uIdSubclass: UINT_PTR; dwRefData: DWORD_PTR): BOOL; stdcall;
+  RemoveWindowSubclass: function(hWnd: HWND; pfnSubclass: SUBCLASSPROC; uIdSubclass: UINT_PTR): BOOL; stdcall;
   VSCLASS_DARK_TAB:PWideChar;
 
 var
@@ -654,13 +655,15 @@ end;
 
 const
   ID_SUB_POPUPMENU = 8;
+  DWMWA_COLOR_NONE = COLORREF($FFFFFFFE);
+  DWMWA_COLOR_DEFAULT = COLORREF($FFFFFFFF);
 
 var
   PopupMenuHook: HHOOK;
 
 function GetSysColorBrushDark(nIndex: longint): HBRUSH; stdcall; forward;
 
-function PaintPopupMenuBorder(Window: HWND; DC: HDC): Boolean;
+function PaintPopupMenuBorder(Window: HWND; DC: HDC; DrawBorder: Boolean): Boolean;
 var
   Info: Windows.TWindowInfo;
   SavedDC: Integer;
@@ -675,8 +678,9 @@ begin
   try
     with Info.rcClient do
       if ExcludeClipRect(DC, Left, Top, Right, Bottom) = ERROR then Exit(False);
-    Result:= (Windows.FillRect(DC, Info.rcWindow, GetSysColorBrushDark(COLOR_MENU)) <> 0) and
-             (Windows.FrameRect(DC, Info.rcWindow, GetSysColorBrushDark(COLOR_BTNSHADOW)) <> 0);
+    Result:= Windows.FillRect(DC, Info.rcWindow, GetSysColorBrushDark(COLOR_MENU)) <> 0;
+    if Result and DrawBorder then
+      Result:= Windows.FrameRect(DC, Info.rcWindow, GetSysColorBrushDark(COLOR_BTNSHADOW)) <> 0;
   finally
     RestoreDC(DC, SavedDC);
   end;
@@ -694,7 +698,7 @@ begin
           DC:= GetWindowDC(Window);
           if DC <> 0 then
             try
-              if PaintPopupMenuBorder(Window, DC) then Exit(0);
+              if PaintPopupMenuBorder(Window, DC, dwRefData = Ord(pmbsPalette)) then Exit(0);
             finally
               ReleaseDC(Window, DC);
             end;
@@ -704,7 +708,7 @@ begin
           Result:= DefSubclassProc(Window, Msg, wParam, lParam);
           if (lParam and PRF_NONCLIENT <> 0) and
              ((lParam and PRF_CHECKVISIBLE = 0) or IsWindowVisible(Window)) then
-            PaintPopupMenuBorder(Window, HDC(wParam));
+            PaintPopupMenuBorder(Window, HDC(wParam), dwRefData = Ord(pmbsPalette));
           Exit;
         end;
       WM_WINDOWPOSCHANGED:
@@ -723,6 +727,8 @@ function WatchPopupMenus(Code: Integer; wParam: Windows.WPARAM;
 var
   Msg: PCWPSTRUCT;
   ClassName: array[0..31] of WideChar;
+  Style: TPopupMenuBorderStyle;
+  Color: COLORREF;
 begin
   if (Code = HC_ACTION) and IsDarkModeEnabled then
   begin
@@ -733,8 +739,21 @@ begin
        (GetClassNameW(Msg^.hwnd, @ClassName[0], Length(ClassName)) <> 0) and
        (lstrcmpW(@ClassName[0], '#32768') = 0) then
     begin
-      SetPopupMenuBorderColor(Msg^.hwnd, ColorToRGB(SysColor[COLOR_BTNSHADOW]));
-      SetWindowSubclass(Msg^.hwnd, @PopupMenuBorderProc, ID_SUB_POPUPMENU, 0);
+      Style:= DrawControl.PopupMenuBorderStyle;
+      if Style = pmbsNative then
+      begin
+        if RemoveWindowSubclass(Msg^.hwnd, @PopupMenuBorderProc, ID_SUB_POPUPMENU) then
+          SetPopupMenuBorderColor(Msg^.hwnd, DWMWA_COLOR_DEFAULT);
+      end
+      else
+      begin
+        if Style = pmbsNone then
+          Color:= DWMWA_COLOR_NONE
+        else
+          Color:= ColorToRGB(SysColor[COLOR_BTNSHADOW]);
+        SetPopupMenuBorderColor(Msg^.hwnd, Color);
+        SetWindowSubclass(Msg^.hwnd, @PopupMenuBorderProc, ID_SUB_POPUPMENU, Ord(Style));
+      end;
     end;
   end;
   Result:= CallNextHookEx(0, Code, wParam, lParam);
@@ -2958,6 +2977,7 @@ begin
   SysColor:=Scheme.SysColor;
   DrawControl.CustomDrawCheckBoxRadioButtons:=Scheme.DrawControl.CustomDrawCheckBoxRadioButtons;
   DrawControl.BoldCheckBoxMark:=Scheme.DrawControl.BoldCheckBoxMark;
+  DrawControl.PopupMenuBorderStyle:=Scheme.DrawControl.PopupMenuBorderStyle;
 end;
 
 function WinRegister(ClassName: PWideChar): Boolean;
@@ -3018,6 +3038,7 @@ begin
   hModule:= GetModuleHandle(comctl32);
   Pointer(DefSubclassProc):= GetProcAddress(hModule, 'DefSubclassProc');
   Pointer(SetWindowSubclass):= GetProcAddress(hModule, 'SetWindowSubclass');
+  Pointer(RemoveWindowSubclass):= GetProcAddress(hModule, 'RemoveWindowSubclass');
 
   // Override several system functions
   pLibrary:= FindImportLibrary(MainInstance, user32);

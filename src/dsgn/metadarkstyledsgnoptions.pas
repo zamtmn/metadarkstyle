@@ -21,16 +21,23 @@ resourcestring
   RSIndicatorScheme='Use color scheme';
   RSIndicatorWindows='Windows';
   RSIndicatorMetaDarkStyle='MetaDarkStyle';
+  RSPopupBorderScheme='Use color scheme';
+  RSPopupBorderNative='Native';
+  RSPopupBorderPalette='Palette';
+  RSPopupBorderNone='None';
 
 type
   TAppModeOpt=(amOptAllowDark,amOptForceDark,amOptForceLight);
   TButtonIndicatorStyle=(bisScheme,bisWindows,bisMetaDarkStyle);
+  TPopupMenuBorderSetting=(pmbScheme,pmbNative,pmbPalette,pmbNone);
 
 const
   AppModeOptStr:array[TAppModeOpt] of String=(amOptAllowDarkName,amOptForceDarkName,amOptForceLightName);
   AppModeOptLocalizedStr:array[TAppModeOpt] of String=(RSamOptAllowDarkName,RSamOptForceDarkName,RSamOptForceLightName);
   ButtonIndicatorStyleNames:array[TButtonIndicatorStyle] of String=(
     RSIndicatorScheme,RSIndicatorWindows,RSIndicatorMetaDarkStyle);
+  PopupMenuBorderSettingNames:array[TPopupMenuBorderSetting] of String=(
+    RSPopupBorderScheme,RSPopupBorderNative,RSPopupBorderPalette,RSPopupBorderNone);
 
 type
 
@@ -40,18 +47,21 @@ type
       DefaultAppMode:TAppModeOpt=amOptAllowDark;
       DefaultColorScheme:String='Dark';
       DefaultButtonIndicatorStyle:TButtonIndicatorStyle=bisScheme;
-      DefaultBoldCheckBoxMark:Boolean=False;
+      DefaultBoldCheckBoxMark:Boolean=True;
+      DefaultPopupMenuBorderSetting:TPopupMenuBorderSetting=pmbScheme;
     var
       FAppMode:TAppModeOpt;
       FColorScheme:String;
       FButtonIndicatorStyle:TButtonIndicatorStyle;
       FBoldCheckBoxMark:Boolean;
+      FPopupMenuBorderSetting:TPopupMenuBorderSetting;
       FChangeStamp:Integer;
       FLastSavedChangeStamp:Integer;
     procedure SetAppMode(AValue:TAppModeOpt);
     procedure SetColorScheme(AValue:String);
     procedure SetButtonIndicatorStyle(AValue:TButtonIndicatorStyle);
     procedure SetBoldCheckBoxMark(AValue:Boolean);
+    procedure SetPopupMenuBorderSetting(AValue:TPopupMenuBorderSetting);
     function GetModified:Boolean;
     procedure SetModified(AValue: Boolean);
     function Str2AppModeOpt(str:string):TAppModeOpt;
@@ -70,6 +80,7 @@ type
     property ColorScheme:String  read FColorScheme write SetColorScheme;
     property ButtonIndicatorStyle:TButtonIndicatorStyle read FButtonIndicatorStyle write SetButtonIndicatorStyle;
     property BoldCheckBoxMark:Boolean read FBoldCheckBoxMark write SetBoldCheckBoxMark;
+    property PopupMenuBorderSetting:TPopupMenuBorderSetting read FPopupMenuBorderSetting write SetPopupMenuBorderSetting;
   end;
 
 const
@@ -123,11 +134,19 @@ begin
   IncreaseChangeStamp;
 end;
 
+procedure TMetaDarkStyleDSGNOptions.SetPopupMenuBorderSetting(AValue:TPopupMenuBorderSetting);
+begin
+  if FPopupMenuBorderSetting=AValue then Exit;
+  FPopupMenuBorderSetting:=AValue;
+  IncreaseChangeStamp;
+end;
+
 constructor TMetaDarkStyleDSGNOptions.Create;
 begin
   FAppMode:=DefaultAppMode;
   FButtonIndicatorStyle:=DefaultButtonIndicatorStyle;
   FBoldCheckBoxMark:=DefaultBoldCheckBoxMark;
+  FPopupMenuBorderSetting:=DefaultPopupMenuBorderSetting;
   FChangeStamp:=LUInvalidChangeStamp+1;
   FLastSavedChangeStamp:=FChangeStamp;
 end;
@@ -164,6 +183,7 @@ begin
     Cfg.SetDeleteValue('ColorScheme/Value',ColorScheme,DefaultColorScheme);
     Cfg.SetDeleteValue('ButtonIndicatorStyle/Value',Ord(ButtonIndicatorStyle),Ord(DefaultButtonIndicatorStyle));
     Cfg.SetDeleteValue('BoldCheckBoxMark/Value',BoldCheckBoxMark,DefaultBoldCheckBoxMark);
+    Cfg.SetDeleteValue('PopupMenuBorderStyle/Value',Ord(PopupMenuBorderSetting),Ord(DefaultPopupMenuBorderSetting));
   finally
     Cfg.Free;
   end;
@@ -183,6 +203,7 @@ procedure TMetaDarkStyleDSGNOptions.LoadFromFile(AFilename: String);
 var
   Cfg: TConfigStorage;
   IndicatorStyle: Integer;
+  BorderSetting: Integer;
 begin
   Cfg := GetIDEConfigStorage(AFilename,True);
   try
@@ -195,6 +216,12 @@ begin
       ButtonIndicatorStyle:= TButtonIndicatorStyle(IndicatorStyle)
     else
       ButtonIndicatorStyle:= DefaultButtonIndicatorStyle;
+    BorderSetting:= Cfg.GetValue('PopupMenuBorderStyle/Value',Ord(DefaultPopupMenuBorderSetting));
+    if (BorderSetting >= Ord(Low(TPopupMenuBorderSetting))) and
+       (BorderSetting <= Ord(High(TPopupMenuBorderSetting))) then
+      PopupMenuBorderSetting:= TPopupMenuBorderSetting(BorderSetting)
+    else
+      PopupMenuBorderSetting:= DefaultPopupMenuBorderSetting;
   finally
     Cfg.Free;
   end;

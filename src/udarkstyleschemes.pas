@@ -175,7 +175,8 @@ begin
   DefaultDark.DrawControl.CustomDrawComboBoxs:=          False;
   DefaultDark.DrawControl.CustomDrawTreeViews:=          False;
   DefaultDark.DrawControl.CustomDrawCheckBoxRadioButtons:=False;
-  DefaultDark.DrawControl.BoldCheckBoxMark:=False;
+  DefaultDark.DrawControl.BoldCheckBoxMark:=True;
+  DefaultDark.DrawControl.PopupMenuBorderStyle:=pmbsPalette;
 
   DefaultWhite.SysColor[COLOR_SCROLLBAR]:=               GetSysColor(COLOR_SCROLLBAR);
   DefaultWhite.SysColor[COLOR_BACKGROUND]:=              GetSysColor(COLOR_BACKGROUND);
@@ -216,6 +217,7 @@ begin
   DefaultWhite.DrawControl.CustomDrawPushButtons:=       True;
   DefaultWhite.DrawControl.CustomDrawComboBoxs:=         True;
   DefaultWhite.DrawControl.CustomDrawTreeViews:=         True;
+  DefaultWhite.DrawControl.PopupMenuBorderStyle:=pmbsPalette;
 end;
 
 initialization

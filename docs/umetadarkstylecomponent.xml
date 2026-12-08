@@ -65,7 +65,7 @@
       <element name="TMetaDarkStyle.TabSurfaceStyle">
         <short>Chooses the fill where a selected Win32 tab meets its page.</short>
         <descr>
-          <p>Use the color scheme's setting, or choose Light fill to match the page to the selected tab, Dark fill to match the selected tab to the page, or No fill to keep their original colors. This setting applies to visible tab strips with Palette and None control borders.</p>
+          <p>The built-in schemes use Original (no fill), with a lighter selected tab and the base page color. Light fill carries the selected tab's color across its edge. Dark fill matches the selected tab to the page. This setting applies to visible tab strips with Palette and None control borders.</p>
         </descr>
       </element>
       <element name="TMetaDarkStyle.PopupMenuBorderStyle">

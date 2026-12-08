@@ -306,6 +306,17 @@ var
   PreviousForm: TCustomForm;
   Control: TWinControl;
 begin
+  case Msg of
+    WM_ERASEBKGND, WM_PAINT, WM_PRINT, WM_PRINTCLIENT,
+    WM_CTLCOLORMSGBOX..WM_CTLCOLORSTATIC: ;
+    WM_NCDESTROY:
+      begin
+        RemoveWindowSubclass(Window, @uWin32WidgetSetDark.LightDesignerWindowProc, uISubClass);
+        Exit(DefSubclassProc(Window, Msg, wParam, lParam));
+      end;
+    else
+      Exit(DefSubclassProc(Window, Msg, wParam, lParam));
+  end;
   WasLight:= PaintingLightDesigner;
   PreviousForm:= LightBackgroundForm;
   PaintingLightDesigner:= True;
@@ -320,8 +331,6 @@ begin
             LightBackgroundForm:= nil;
         end;
     end;
-    if Msg = WM_NCDESTROY then
-      RemoveWindowSubclass(Window, @uWin32WidgetSetDark.LightDesignerWindowProc, uISubClass);
     Result:= DefSubclassProc(Window, Msg, wParam, lParam);
     if (Msg >= WM_CTLCOLORMSGBOX) and (Msg <= WM_CTLCOLORSTATIC) then
       Result:= LightSystemBrush(HBRUSH(Result));

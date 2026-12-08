@@ -48,7 +48,7 @@ The Dark scheme uses Windows checkboxes and radio buttons. Set `CheckMark` to `m
 
 `ControlBorderStyle` and `PopupMenuBorderStyle` can inherit the scheme or use Native, Palette, or None. Palette is the built-in default. See the [control border](examples/controlborders) and [popup menu](examples/popupmenuborders) examples.
 
-`TabSurfaceStyle` applies to visible tab strips in Palette and None modes. The built-in schemes default to **Original (no fill)**, with a lighter selected tab and the base page color. **Light fill** carries the selected tab's color across its edge. **Dark fill** matches the selected tab to the page.
+`TabSurfaceStyle` applies to visible tab strips in Palette and None modes. The built-in schemes default to **Original (no fill)**, with a lighter selected tab and the base page color. **Light fill** matches the page to the selected tab. **Dark fill** matches the selected tab to the page.
 
 Qt uses the scheme colors with its own borders and indicators.
 

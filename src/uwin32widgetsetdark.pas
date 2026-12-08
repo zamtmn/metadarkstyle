@@ -387,23 +387,29 @@ begin
     SetWindowSubclass(Result, @TabControlPaintProc, ID_SUB_TABCONTROL, DWORD_PTR(AWinControl));
 end;
 
-function TabControlForPaint(DC: HDC): TCustomTabControl;
+function TabStripVisible(DC: HDC): Boolean;
 var
+  TabControl: TCustomTabControl;
   Window: HWND;
   Info: PWin32WindowInfo;
 begin
-  Result:= PaintingTabControl;
-  if Result = nil then
+  TabControl:= PaintingTabControl;
+  if TabControl = nil then
   begin
     Window:= WindowFromDC(DC);
     while Window <> 0 do
     begin
       Info:= GetWin32WindowInfo(Window);
       if Assigned(Info) and (Info^.WinControl is TCustomTabControl) then
-        Exit(TCustomTabControl(Info^.WinControl));
+      begin
+        TabControl:= TCustomTabControl(Info^.WinControl);
+        Break;
+      end;
       Window:= GetAncestor(Window, GA_PARENT);
     end;
   end;
+  Result:= (TabControl = nil) or
+    (TabControl.ShowTabs and (TabControl.TabToPageIndex(0) < TabControl.PageCount));
 end;
 
 procedure EnableDarkStyle(Window: HWND);
@@ -2988,84 +2994,16 @@ end;
 
 
 
-procedure DrawLightTabJoin(Canvas: TCanvas; TabControl: TCustomTabControl;
-  const PaneRect: TRect; DrawBorder: Boolean);
-const
-  JoinDepth = 3;
-var
-  TabRect, JoinRect: TRect;
-  Position: TTabPosition;
-  Index: Integer;
-begin
-  if not TabControl.HandleAllocated then Exit;
-  Position:= TabControl.TabPosition;
-  if TabControl is TTabControl then
-  begin
-    Index:= TTabControl(TabControl).TabIndex;
-    if Index < 0 then Exit;
-    TabRect:= TTabControl(TabControl).TabRect(Index);
-  end
-  else
-  begin
-    Index:= TabControl.PageToTabIndex(TabControl.PageIndex);
-    if (Index < 0) or (SendMessage(TabControl.Handle, TCM_GETITEMRECT,
-      WPARAM(Index), LPARAM(@TabRect)) = 0) then Exit;
-    if Position in [tpLeft, tpRight] then
-      if GetWindowLongPtr(TabControl.Handle, GWL_STYLE) and TCS_RIGHT <> 0 then
-        Position:= tpRight
-      else
-        Position:= tpLeft;
-  end;
-  if IsRectEmpty(TabRect) then Exit;
-  if DrawBorder then
-    if Position in [tpTop, tpBottom] then
-      InflateRect(TabRect, -1, 0)
-    else
-      InflateRect(TabRect, 0, -1);
-
-  JoinRect:= TabRect;
-  case Position of
-    tpTop:
-      begin
-        if Abs(TabRect.Bottom - PaneRect.Top) > 2 then Exit;
-        JoinRect.Top:= PaneRect.Top;
-        JoinRect.Bottom:= PaneRect.Top + JoinDepth;
-      end;
-    tpBottom:
-      begin
-        if Abs(TabRect.Top - PaneRect.Bottom) > 2 then Exit;
-        JoinRect.Top:= PaneRect.Bottom - JoinDepth;
-        JoinRect.Bottom:= PaneRect.Bottom;
-      end;
-    tpLeft:
-      begin
-        if Abs(TabRect.Right - PaneRect.Left) > 2 then Exit;
-        JoinRect.Left:= PaneRect.Left;
-        JoinRect.Right:= PaneRect.Left + JoinDepth;
-      end;
-    tpRight:
-      begin
-        if Abs(TabRect.Left - PaneRect.Right) > 2 then Exit;
-        JoinRect.Left:= PaneRect.Right - JoinDepth;
-        JoinRect.Right:= PaneRect.Right;
-      end;
-  end;
-  if Types.IntersectRect(JoinRect, JoinRect, PaneRect) then
-    Canvas.FillRect(JoinRect);
-end;
-
 function DrawTabBackground(Theme: HTHEME; DC: HDC; Part, State: Integer;
   const Bounds: TRect; ClipRect: PRECT): HRESULT;
 var
   ARect: TRect;
-  AColor, SelectedColor: TColor;
+  AColor, SelectedColor, PaneColor: TColor;
   ALight: TColor;
   LCanvas: TCanvas;
   SavedDC: Integer;
   BorderStyle: TDarkControlBorderStyle;
-  TabControl: TCustomTabControl;
-  TabSurface: TTabSurfaceStyle;
-  DarkerSurface, LightJoin: Boolean;
+  FillTabSurface, DarkerSurface: Boolean;
 begin
   Result:= S_OK;
   BorderStyle:= DrawControl.ControlBorderStyle;
@@ -3073,18 +3011,9 @@ begin
      (lstrcmpiW(VSCLASS_DARK_TAB, VSCLASS_DARK_TAB2) = 0) and
      DrawNativeDarkBackground(Theme, VSCLASS_DARK_TAB, DC, Part, State, Bounds, ClipRect) then Exit;
 
-  TabControl:= nil;
-  TabSurface:= tssNoFill;
-  if (BorderStyle in [cbrsPalette, cbrsNone]) and
-     (DrawControl.TabSurfaceStyle in [tssLighter, tssDarker]) then
-  begin
-    TabControl:= TabControlForPaint(DC);
-    if (TabControl = nil) or
-       (TabControl.ShowTabs and (TabControl.TabToPageIndex(0) < TabControl.PageCount)) then
-      TabSurface:= DrawControl.TabSurfaceStyle;
-  end;
-  DarkerSurface:= TabSurface = tssDarker;
-  LightJoin:= (TabSurface = tssLighter) and Assigned(TabControl) and (TabControl.Style = tsTabs);
+  FillTabSurface:= (BorderStyle in [cbrsPalette, cbrsNone]) and
+    (DrawControl.TabSurfaceStyle in [tssLighter, tssDarker]) and TabStripVisible(DC);
+  DarkerSurface:= FillTabSurface and (DrawControl.TabSurfaceStyle = tssDarker);
   LCanvas:= TCanvas.Create;
   SavedDC:= SaveDC(DC);
   try
@@ -3095,8 +3024,11 @@ begin
 
     AColor:= SysColor[COLOR_BTNFACE];
     SelectedColor:= Lighter(AColor, 176);
+    PaneColor:= AColor;
     if DarkerSurface then
-      SelectedColor:= AColor;
+      SelectedColor:= PaneColor
+    else if FillTabSurface then
+      PaneColor:= SelectedColor;
     if BorderStyle = cbrsPalette then
       ALight:= SysColor[COLOR_ACTIVEBORDER]
     else
@@ -3132,27 +3064,37 @@ begin
           LCanvas.Brush.Color:= SelectedColor;
         end;
         LCanvas.FillRect(ARect);
-        if BorderStyle <> cbrsNone then
-        begin
-          LCanvas.Pen.Color:= ALight;
-          if Part in [TABP_TABITEMLEFTEDGE, TABP_TABITEMBOTHEDGE,
-                         TABP_TOPTABITEMLEFTEDGE, TABP_TOPTABITEMBOTHEDGE] then
-            LCanvas.Line(Bounds.Left, Bounds.Top, Bounds.Left, Bounds.Bottom);
+        if BorderStyle = cbrsNone then Exit;
+        LCanvas.Pen.Color:= ALight;
 
-          if State <> TIS_SELECTED then
-            LCanvas.Line(Bounds.Right - 1, Bounds.Top, Bounds.Right - 1, Bounds.Bottom)
-          else begin
-            if Part in [TABP_TABITEM, TABP_TOPTABITEM] then
-              LCanvas.Line(Bounds.Left, Bounds.Top, Bounds.Left, Bounds.Bottom - 1);
-            LCanvas.Line(Bounds.Right - 1, Bounds.Top, Bounds.Right - 1, Bounds.Bottom - 1);
-          end;
-          LCanvas.Line(Bounds.Left, Bounds.Top, Bounds.Right, Bounds.Top);
+        if Part in [TABP_TABITEMLEFTEDGE, TABP_TABITEMBOTHEDGE,
+                       TABP_TOPTABITEMLEFTEDGE, TABP_TOPTABITEMBOTHEDGE] then
+        begin
+          // Draw left border
+          LCanvas.Line(Bounds.Left, Bounds.Top, Bounds.Left, Bounds.Bottom);
         end;
+
+        if (State <> TIS_SELECTED) then
+        begin
+          // Draw right border
+          LCanvas.Line(Bounds.Right - 1, Bounds.Top, Bounds.Right - 1, Bounds.Bottom)
+        end
+        else begin
+          // Draw left border
+          if Part in [TABP_TABITEM, TABP_TOPTABITEM] then
+          begin
+            LCanvas.Line(Bounds.Left, Bounds.Top, Bounds.Left, Bounds.Bottom - 1);
+          end;
+          // Draw right border
+          LCanvas.Line(Bounds.Right - 1, Bounds.Top, Bounds.Right - 1, Bounds.Bottom - 1);
+        end;
+        // Draw top border
+        LCanvas.Line(Bounds.Left, Bounds.Top, Bounds.Right, Bounds.Top);
       end;
       TABP_PANE:
       begin
         // Draw tab pane border
-        LCanvas.Brush.Color:= AColor;
+        LCanvas.Brush.Color:= PaneColor;
         if BorderStyle <> cbrsNone then
         begin
           LCanvas.Pen.Color:= ALight;
@@ -3160,16 +3102,11 @@ begin
         end
         else
           LCanvas.FillRect(Bounds);
-        if LightJoin then
-        begin
-          LCanvas.Brush.Color:= SelectedColor;
-          DrawLightTabJoin(LCanvas, TabControl, Bounds, BorderStyle <> cbrsNone);
-        end;
       end;
       TABP_BODY:
         if BorderStyle <> cbrsDefault then
         begin
-          LCanvas.Brush.Color:= AColor;
+          LCanvas.Brush.Color:= PaneColor;
           LCanvas.FillRect(Bounds);
         end;
     end;

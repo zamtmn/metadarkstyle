@@ -14,7 +14,7 @@ type
   TSysColors=array[0..COLOR_ENDCOLORS] of TColor;
   TPopupMenuBorderStyle=(pmbsPalette,pmbsNative,pmbsNone);
   TDarkControlBorderStyle=(cbrsDefault,cbrsNative,cbrsPalette,cbrsNone);
-  TTabSurfaceStyle=(tssDefault,tssLighter,tssDarker);
+  TTabSurfaceStyle=(tssDefault,tssLighter,tssDarker,tssNoFill);
   TPopupMenuBorderSetting=(pmbScheme,pmbNative,pmbPalette,pmbNone);
   TButtonIndicatorStyle=(bisScheme,bisWindows,bisMetaDarkStyle);
   TMetaDarkStyleCheckMark=(mcmScheme,mcmRegular,mcmBold);

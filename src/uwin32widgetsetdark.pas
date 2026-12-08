@@ -2709,7 +2709,8 @@ begin
     PaneColor:= AColor;
     if DarkerSurface then
       SelectedColor:= PaneColor
-    else if BorderStyle in [cbrsPalette, cbrsNone] then
+    else if (BorderStyle in [cbrsPalette, cbrsNone]) and
+      (DrawControl.TabSurfaceStyle <> tssNoFill) then
       PaneColor:= SelectedColor;
     if BorderStyle = cbrsPalette then
       ALight:= SysColor[COLOR_ACTIVEBORDER]

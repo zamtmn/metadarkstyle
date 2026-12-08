@@ -26,8 +26,9 @@ resourcestring
   RSBorderNative='Native';
   RSBorderPalette='Palette';
   RSBorderNone='None';
-  RSSurfaceLighter='Lighter';
-  RSSurfaceDarker='Darker';
+  RSSurfaceLightFill='Light fill';
+  RSSurfaceDarkFill='Dark fill';
+  RSSurfaceNoFill='No fill';
 
 type
   TAppModeOpt=(amOptAllowDark,amOptForceDark,amOptForceLight);
@@ -44,7 +45,7 @@ const
   ControlBorderStyleNames:array[TDarkControlBorderStyle] of String=(
     RSIndicatorScheme,RSBorderNative,RSBorderPalette,RSBorderNone);
   TabSurfaceStyleNames:array[TTabSurfaceStyle] of String=(
-    RSIndicatorScheme,RSSurfaceLighter,RSSurfaceDarker);
+    RSIndicatorScheme,RSSurfaceLightFill,RSSurfaceDarkFill,RSSurfaceNoFill);
 
 type
 

@@ -16,6 +16,7 @@ type
   TDarkControlBorderStyle=(cbrsDefault,cbrsNative,cbrsPalette,cbrsNone);
   TPopupMenuBorderSetting=(pmbScheme,pmbNative,pmbPalette,pmbNone);
   TButtonIndicatorStyle=(bisScheme,bisWindows,bisMetaDarkStyle);
+  TMetaDarkStyleCheckMark=(mcmScheme,mcmRegular,mcmBold);
   TDrawControl=record
     TreeViewDisableHideSelection:Boolean;
     TreeViewExpandSignOverride:Boolean;
@@ -45,10 +46,36 @@ type
     pamForceLight
   );
 
+procedure ApplyStyleOverrides(var Scheme: TDSColors; IndicatorStyle: TButtonIndicatorStyle;
+  CheckMark: TMetaDarkStyleCheckMark; ControlBorder: TDarkControlBorderStyle;
+  PopupBorder: TPopupMenuBorderSetting);
+
 var
   PreferredAppMode:TPreferredAppMode=pamForceLight;
   IsDarkModeEnabled: Boolean = False;
 
 implementation
+
+procedure ApplyStyleOverrides(var Scheme: TDSColors; IndicatorStyle: TButtonIndicatorStyle;
+  CheckMark: TMetaDarkStyleCheckMark; ControlBorder: TDarkControlBorderStyle;
+  PopupBorder: TPopupMenuBorderSetting);
+begin
+  with Scheme.DrawControl do
+  begin
+    case IndicatorStyle of
+      bisWindows: CustomDrawCheckBoxRadioButtons:=False;
+      bisMetaDarkStyle: CustomDrawCheckBoxRadioButtons:=True;
+    end;
+    if CheckMark<>mcmScheme then
+      BoldCheckBoxMark:=CheckMark=mcmBold;
+    if ControlBorder<>cbrsDefault then
+      ControlBorderStyle:=ControlBorder;
+    case PopupBorder of
+      pmbNative: PopupMenuBorderStyle:=pmbsNative;
+      pmbPalette: PopupMenuBorderStyle:=pmbsPalette;
+      pmbNone: PopupMenuBorderStyle:=pmbsNone;
+    end;
+  end;
+end;
 
 end.

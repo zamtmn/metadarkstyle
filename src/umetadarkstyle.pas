@@ -42,8 +42,12 @@ begin
   StyleInitialized:=True;
   PreferredAppMode:=Mode;
   InitDarkMode;
+  {$IF DEFINED(LCLWin32)}
   Initialize(CS);
   ApplyDarkStyle;
+  {$ELSEIF DEFINED(LCLQt5) OR DEFINED(LCLQt6)}
+  uDarkStyle.ApplyDarkStyle(CS);
+  {$ENDIF}
 end;
 {$ENDIF}
 

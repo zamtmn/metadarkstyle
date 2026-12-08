@@ -2,6 +2,10 @@ unit uMetaDarkStyleComponent;
 
 {$mode objfpc}{$H+}
 
+{$IF DEFINED(LCLWin32) OR (DEFINED(WINDOWS) AND (DEFINED(LCLQt5) OR DEFINED(LCLQt6)))}
+{$DEFINE MDS_COMPONENT_SUPPORTED}
+{$ENDIF}
+
 interface
 
 uses
@@ -9,8 +13,14 @@ uses
 
 type
   TMetaDarkStyleScheme = (mdsDark, mdsWhite, mdsCustomDark);
-  TMetaDarkStyleCheckMark = (mcmScheme, mcmRegular, mcmBold);
+  TMetaDarkStyleCheckMark = uDarkStyleParams.TMetaDarkStyleCheckMark;
 
+const
+  mcmScheme = uDarkStyleParams.mcmScheme;
+  mcmRegular = uDarkStyleParams.mcmRegular;
+  mcmBold = uDarkStyleParams.mcmBold;
+
+type
   TMetaDarkStyle = class(TComponent)
   private
     FEnabled: Boolean;
@@ -44,7 +54,7 @@ procedure Register;
 
 implementation
 
-{$IFDEF LCLWin32}
+{$IFDEF MDS_COMPONENT_SUPPORTED}
 uses
   LazFileUtils, LazLoggerBase, LazUTF8, uDarkStyleSchemes, uDarkStyleSchemesLoader,
   uDarkStyleSchemesAdditional, uMetaDarkStyle;
@@ -64,13 +74,13 @@ begin
 end;
 
 procedure TMetaDarkStyle.Apply;
-{$IFDEF LCLWin32}
+{$IFDEF MDS_COMPONENT_SUPPORTED}
 var
   Scheme, FileScheme: TDSColors;
   Filename: string;
 {$ENDIF}
 begin
-{$IFDEF LCLWin32}
+{$IFDEF MDS_COMPONENT_SUPPORTED}
   if not Enabled or (csDesigning in ComponentState) then Exit;
 
   case ColorScheme of
@@ -96,27 +106,15 @@ begin
     end;
   end;
 
-  case ButtonIndicatorStyle of
-    bisWindows: Scheme.DrawControl.CustomDrawCheckBoxRadioButtons := False;
-    bisMetaDarkStyle: Scheme.DrawControl.CustomDrawCheckBoxRadioButtons := True;
-  end;
-  if CheckMark <> mcmScheme then
-    Scheme.DrawControl.BoldCheckBoxMark := CheckMark = mcmBold;
-  if ControlBorderStyle <> cbrsDefault then
-    Scheme.DrawControl.ControlBorderStyle := ControlBorderStyle;
-  case PopupMenuBorderStyle of
-    pmbNative: Scheme.DrawControl.PopupMenuBorderStyle := pmbsNative;
-    pmbPalette: Scheme.DrawControl.PopupMenuBorderStyle := pmbsPalette;
-    pmbNone: Scheme.DrawControl.PopupMenuBorderStyle := pmbsNone;
-  end;
-
+  ApplyStyleOverrides(Scheme, ButtonIndicatorStyle, CheckMark, ControlBorderStyle,
+    PopupMenuBorderStyle);
   ApplyMetaDarkStyle(Scheme, AppMode);
 {$ENDIF}
 end;
 
 procedure Register;
 begin
-{$IFDEF LCLWin32}
+{$IFDEF MDS_COMPONENT_SUPPORTED}
   RegisterComponents('MetaDarkStyle', [TMetaDarkStyle]);
 {$ENDIF}
 end;

@@ -7,7 +7,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls,
   IDEOptionsIntf,IDEOptEditorIntf,
-  MetaDarkStyleDSGNOptions,uDarkStyleSchemes;
+  MetaDarkStyleDSGNOptions,uDarkStyleSchemes,uDarkStyleParams;
 
 resourceString
   RSDarkStyleDSGNOptionsFrame='Dark style';
@@ -25,6 +25,8 @@ type
     BoldCheckBoxMarkCheckBox: TCheckBox;
     PopupMenuBorderComboBox: TComboBox;
     PopupMenuBorderLabel: TLabel;
+    ControlBorderComboBox: TComboBox;
+    ControlBorderLabel: TLabel;
     Label1: TLabel;
     Label2: TLabel;
   private
@@ -57,7 +59,8 @@ procedure TDarkStyleDSGNOptionsFrame.Setup({%H-}ADialog: TAbstractOptionsEditorD
 var
   i:TAppModeOpt;
   Style:TButtonIndicatorStyle;
-  Border:TPopupMenuBorderSetting;
+  PopupBorder:TPopupMenuBorderSetting;
+  Border:TDarkControlBorderStyle;
   itr:TSchemes.TIterator;
 begin
   PAMComboBox.Items.Clear;
@@ -67,8 +70,11 @@ begin
   for Style:=Low(TButtonIndicatorStyle) to High(TButtonIndicatorStyle) do
     ButtonIndicatorStyleComboBox.Items.Add(ButtonIndicatorStyleNames[Style]);
   PopupMenuBorderComboBox.Items.Clear;
-  for Border:=Low(TPopupMenuBorderSetting) to High(TPopupMenuBorderSetting) do
-    PopupMenuBorderComboBox.Items.Add(PopupMenuBorderSettingNames[Border]);
+  for PopupBorder:=Low(TPopupMenuBorderSetting) to High(TPopupMenuBorderSetting) do
+    PopupMenuBorderComboBox.Items.Add(PopupMenuBorderSettingNames[PopupBorder]);
+  ControlBorderComboBox.Items.Clear;
+  for Border:=Low(TDarkControlBorderStyle) to High(TDarkControlBorderStyle) do
+    ControlBorderComboBox.Items.Add(ControlBorderStyleNames[Border]);
   CSComboBox.Items.Clear;
   CSComboBox.Items.Add('Dark');
   CSComboBox.Items.Add('White');
@@ -95,6 +101,8 @@ begin
   MetaDarkStyleDSGNOpt.BoldCheckBoxMark:=BoldCheckBoxMarkCheckBox.Checked;
   if PopupMenuBorderComboBox.ItemIndex >= 0 then
     MetaDarkStyleDSGNOpt.PopupMenuBorderSetting:=TPopupMenuBorderSetting(PopupMenuBorderComboBox.ItemIndex);
+  if ControlBorderComboBox.ItemIndex >= 0 then
+    MetaDarkStyleDSGNOpt.ControlBorderStyle:=TDarkControlBorderStyle(ControlBorderComboBox.ItemIndex);
   if MetaDarkStyleDSGNOpt.Modified then
     MetaDarkStyleDSGNOpt.SaveSafe;
 end;
@@ -108,6 +116,7 @@ begin
   ButtonIndicatorStyleComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.ButtonIndicatorStyle);
   BoldCheckBoxMarkCheckBox.Checked:=MetaDarkStyleDSGNOpt.BoldCheckBoxMark;
   PopupMenuBorderComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.PopupMenuBorderSetting);
+  ControlBorderComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.ControlBorderStyle);
   SchemeToComboSet('Dark',CSComboBox,0);
   SchemeToComboSet('White',CSComboBox,1);
   if Schemes<>nil then begin

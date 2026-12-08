@@ -8,7 +8,7 @@ uses
   Classes, SysUtils,
   LazConfigStorage, LazFileUtils, LazFileCache,
   LazLoggerBase, ComCtrls, Graphics,
-  BaseIDEIntf;
+  BaseIDEIntf,uDarkStyleParams;
 
 const
   amOptAllowDarkName='Allow dark';
@@ -25,6 +25,10 @@ resourcestring
   RSPopupBorderNative='Native';
   RSPopupBorderPalette='Palette';
   RSPopupBorderNone='None';
+  RSControlBorderScheme='Use color scheme';
+  RSControlBorderNative='Native';
+  RSControlBorderPalette='Palette';
+  RSControlBorderNone='None';
 
 type
   TAppModeOpt=(amOptAllowDark,amOptForceDark,amOptForceLight);
@@ -38,6 +42,8 @@ const
     RSIndicatorScheme,RSIndicatorWindows,RSIndicatorMetaDarkStyle);
   PopupMenuBorderSettingNames:array[TPopupMenuBorderSetting] of String=(
     RSPopupBorderScheme,RSPopupBorderNative,RSPopupBorderPalette,RSPopupBorderNone);
+  ControlBorderStyleNames:array[TDarkControlBorderStyle] of String=(
+    RSControlBorderScheme,RSControlBorderNative,RSControlBorderPalette,RSControlBorderNone);
 
 type
 
@@ -49,12 +55,14 @@ type
       DefaultButtonIndicatorStyle:TButtonIndicatorStyle=bisScheme;
       DefaultBoldCheckBoxMark:Boolean=True;
       DefaultPopupMenuBorderSetting:TPopupMenuBorderSetting=pmbScheme;
+      DefaultControlBorderStyle:TDarkControlBorderStyle=cbrsDefault;
     var
       FAppMode:TAppModeOpt;
       FColorScheme:String;
       FButtonIndicatorStyle:TButtonIndicatorStyle;
       FBoldCheckBoxMark:Boolean;
       FPopupMenuBorderSetting:TPopupMenuBorderSetting;
+      FControlBorderStyle:TDarkControlBorderStyle;
       FChangeStamp:Integer;
       FLastSavedChangeStamp:Integer;
     procedure SetAppMode(AValue:TAppModeOpt);
@@ -62,6 +70,7 @@ type
     procedure SetButtonIndicatorStyle(AValue:TButtonIndicatorStyle);
     procedure SetBoldCheckBoxMark(AValue:Boolean);
     procedure SetPopupMenuBorderSetting(AValue:TPopupMenuBorderSetting);
+    procedure SetControlBorderStyle(AValue:TDarkControlBorderStyle);
     function GetModified:Boolean;
     procedure SetModified(AValue: Boolean);
     function Str2AppModeOpt(str:string):TAppModeOpt;
@@ -81,6 +90,7 @@ type
     property ButtonIndicatorStyle:TButtonIndicatorStyle read FButtonIndicatorStyle write SetButtonIndicatorStyle;
     property BoldCheckBoxMark:Boolean read FBoldCheckBoxMark write SetBoldCheckBoxMark;
     property PopupMenuBorderSetting:TPopupMenuBorderSetting read FPopupMenuBorderSetting write SetPopupMenuBorderSetting;
+    property ControlBorderStyle:TDarkControlBorderStyle read FControlBorderStyle write SetControlBorderStyle;
   end;
 
 const
@@ -141,12 +151,20 @@ begin
   IncreaseChangeStamp;
 end;
 
+procedure TMetaDarkStyleDSGNOptions.SetControlBorderStyle(AValue:TDarkControlBorderStyle);
+begin
+  if FControlBorderStyle=AValue then Exit;
+  FControlBorderStyle:=AValue;
+  IncreaseChangeStamp;
+end;
+
 constructor TMetaDarkStyleDSGNOptions.Create;
 begin
   FAppMode:=DefaultAppMode;
   FButtonIndicatorStyle:=DefaultButtonIndicatorStyle;
   FBoldCheckBoxMark:=DefaultBoldCheckBoxMark;
   FPopupMenuBorderSetting:=DefaultPopupMenuBorderSetting;
+  FControlBorderStyle:=DefaultControlBorderStyle;
   FChangeStamp:=LUInvalidChangeStamp+1;
   FLastSavedChangeStamp:=FChangeStamp;
 end;
@@ -184,6 +202,7 @@ begin
     Cfg.SetDeleteValue('ButtonIndicatorStyle/Value',Ord(ButtonIndicatorStyle),Ord(DefaultButtonIndicatorStyle));
     Cfg.SetDeleteValue('BoldCheckBoxMark/Value',BoldCheckBoxMark,DefaultBoldCheckBoxMark);
     Cfg.SetDeleteValue('PopupMenuBorderStyle/Value',Ord(PopupMenuBorderSetting),Ord(DefaultPopupMenuBorderSetting));
+    Cfg.SetDeleteValue('ControlBorderStyle/Value',Ord(ControlBorderStyle),Ord(DefaultControlBorderStyle));
   finally
     Cfg.Free;
   end;
@@ -204,6 +223,7 @@ var
   Cfg: TConfigStorage;
   IndicatorStyle: Integer;
   BorderSetting: Integer;
+  BorderStyle: Integer;
 begin
   Cfg := GetIDEConfigStorage(AFilename,True);
   try
@@ -222,6 +242,12 @@ begin
       PopupMenuBorderSetting:= TPopupMenuBorderSetting(BorderSetting)
     else
       PopupMenuBorderSetting:= DefaultPopupMenuBorderSetting;
+    BorderStyle:= Cfg.GetValue('ControlBorderStyle/Value',Ord(DefaultControlBorderStyle));
+    if (BorderStyle >= Ord(Low(TDarkControlBorderStyle))) and
+       (BorderStyle <= Ord(High(TDarkControlBorderStyle))) then
+      ControlBorderStyle:= TDarkControlBorderStyle(BorderStyle)
+    else
+      ControlBorderStyle:= DefaultControlBorderStyle;
   finally
     Cfg.Free;
   end;

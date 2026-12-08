@@ -36,6 +36,7 @@ type
           IdCustomDrawCheckBoxRadioButtons,
           IdBoldCheckBoxMark,
           IdPopupMenuBorderStyle,
+          IdControlBorderStyle,
           IdCOLOR_SCROLLBAR,
           IdCOLOR_BACKGROUND,
           IdCOLOR_ACTIVECAPTION,
@@ -85,6 +86,7 @@ const
   'CUSTOMDRAWCHECKBOXRADIOBUTTONS',
   'BOLDCHECKBOXMARK',
   'POPUPMENUBORDERSTYLE',
+  'CONTROLBORDERSTYLE',
   'COLOR_SCROLLBAR',
   'COLOR_BACKGROUND',
   'COLOR_ACTIVECAPTION',
@@ -391,6 +393,15 @@ IdCustomDrawCheckBoxRadioButtons:SetBoolean(DSC.DrawControl.CustomDrawCheckBoxRa
                            raise Exception.CreateFmt('Error in line %d (expected pmbsNative, pmbsPalette or pmbsNone)',
                              [Ass.Right.SourceLinenumber]);
                          DSC.DrawControl.PopupMenuBorderStyle:=TPopupMenuBorderStyle(i);
+                       end;
+       IdControlBorderStyle:begin
+                         i:=-1;
+                         if Ass.Right.Kind=pekIdent then
+                           i:=GetEnumValue(TypeInfo(TDarkControlBorderStyle),TPrimitiveExpr(Ass.Right).Value);
+                         if i<0 then
+                           raise Exception.CreateFmt('Error in line %d (expected cbrsDefault, cbrsNative, cbrsPalette or cbrsNone)',
+                             [Ass.Right.SourceLinenumber]);
+                         DSC.DrawControl.ControlBorderStyle:=TDarkControlBorderStyle(i);
                        end;
 IdTreeViewDisableHideSelection:SetBoolean(DSC.DrawControl.TreeViewDisableHideSelection,Ass.Right);
       else

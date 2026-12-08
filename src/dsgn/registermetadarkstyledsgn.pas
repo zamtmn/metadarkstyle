@@ -51,6 +51,8 @@ begin
     pmbPalette:Scheme.DrawControl.PopupMenuBorderStyle:=pmbsPalette;
     pmbNone:Scheme.DrawControl.PopupMenuBorderStyle:=pmbsNone;
   end;
+  if MetaDarkStyleDSGNOpt.ControlBorderStyle<>cbrsDefault then
+    Scheme.DrawControl.ControlBorderStyle:=MetaDarkStyleDSGNOpt.ControlBorderStyle;
   ApplyMetaDarkStyle(Scheme);
  {$ENDIF}
 end;

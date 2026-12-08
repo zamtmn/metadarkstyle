@@ -60,7 +60,6 @@ uses
   gmap, gutil, TmSchema, InterfaceBase;
 
 type
-  TWinControlDark = class(TWinControl);
   TCustomGroupBoxDark = class(TCustomGroupBox);
 
 type
@@ -161,13 +160,13 @@ type
     end;
 
 const
-  ID_SUB_SCROLLBOX   = 1;
   ID_SUB_LISTBOX     = 2;
   ID_SUB_COMBOBOX    = 3;
   ID_SUB_STATUSBAR   = 4;
   ID_SUB_TRACKBAR    = 5;
   ID_SUB_LISTVIEW    = 6;
-  ID_SUB_EDIT        = 7;
+  ID_SUB_CONTROLBORDER = 7;
+  ID_SUB_COMBOLISTBORDER = 9;
 
 const
   themelib = 'uxtheme.dll';
@@ -234,9 +233,6 @@ end;
 procedure TryEnforceDarkStyleForCtrl(AWinControl:TWinControl);
 begin
   if (AWinControl <> nil) then begin
-     if DrawControl.BorderStyleOverride then
-       if (AWinControl Is TCustomMemo) then
-          (AWinControl As TCustomMemo).BorderStyle := bsNone;
      AWinControl.Color := clWindow;
      EnableDarkStyle(AWinControl.Handle);
   end;
@@ -611,43 +607,29 @@ begin
     end;
 end;
 
-{ TWin32WSScrollBoxDark }
+type
+  TControlBorderPaint = (cbpPlain, cbpEdit, cbpScrollBox);
 
-function ScrollBoxWindowProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM; lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
-var
-  DC: HDC;
-  R, W: TRect;
-  Delta: Integer;
+procedure ApplyControlBorder(Window: HWND; const Control: TWinControl;
+  DefaultStyle: TDarkControlBorderStyle; Paint: TControlBorderPaint); forward;
+
+function ContainerBorderStyle: TDarkControlBorderStyle;
 begin
-  Result:= DefSubclassProc(Window, Msg, WParam, LParam);
-
-  if Msg = WM_NCPAINT then
-  begin
-    GetClientRect(Window, @R);
-    MapWindowPoints(Window, 0, @R, 2);
-    GetWindowRect(Window, @W);
-    Delta:= Abs(W.Top - R.Top);
-
-    DC:= GetWindowDC(Window);
-    ExcludeClipRect(DC, Delta, Delta, W.Width - Delta, W.Height - Delta);
-    SelectObject(DC, GetStockObject(DC_PEN));
-    SelectObject(DC, GetStockObject(DC_BRUSH));
-    SetDCPenColor(DC, SysColor[COLOR_BTNSHADOW]);
-    SetDCBrushColor(DC, SysColor[COLOR_BTNHIGHLIGHT]);
-    Rectangle(DC, 0, 0, W.Width, W.Height);
-    ReleaseDC(Window, DC);
-  end;
+  if DrawControl.BorderStyleOverride then
+    Result:= cbrsNone
+  else
+    Result:= cbrsNative;
 end;
+
+{ TWin32WSScrollBoxDark }
 
 class function TWin32WSScrollBoxDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
   if not (csDesigning in AWinControl.ComponentState) then begin
-    if TScrollBox(AWinControl).BorderStyle = bsSingle then begin
-      SetWindowSubclass(Result, @ScrollBoxWindowProc, ID_SUB_SCROLLBOX, 0);
-    end;
     EnableDarkStyle(Result);
+    ApplyControlBorder(Result, AWinControl, cbrsPalette, cbpScrollBox);
   end;
 end;
 
@@ -771,10 +753,7 @@ end;
 
 class function TWin32WSWinControlDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
-var
-  P: TCreateParams;
 begin
-  P:= AParams;
   if not (csDesigning in AWinControl.ComponentState) then begin
     if (AWinControl is TCustomTreeView) then
     begin
@@ -786,15 +765,13 @@ begin
         ExpandSignColor:= SysColor[COLOR_GRAYTEXT];
       end;
     end;
-    P.ExStyle:= p.ExStyle and not WS_EX_CLIENTEDGE;
-    if DrawControl.BorderStyleOverride then
-      TWinControlDark(AWinControl).BorderStyle:= bsNone;
   end;
 
-  Result:= inherited CreateHandle(AWinControl, P);
+  Result:= inherited CreateHandle(AWinControl, AParams);
 
   if not (csDesigning in AWinControl.ComponentState) then begin
      EnableDarkStyle(Result);
+     ApplyControlBorder(Result, AWinControl, ContainerBorderStyle, cbpPlain);
   end;
 end;
 
@@ -895,20 +872,12 @@ end;
 
 class function TWin32WSCustomListBoxDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
-var
-  P: TCreateParams;
 begin
-  P:= AParams;
-  if not (csDesigning in AWinControl.ComponentState) then begin
-    P.ExStyle:= P.ExStyle and not WS_EX_CLIENTEDGE;
-    if DrawControl.BorderStyleOverride then
-      TCustomListBox(AWinControl).BorderStyle:= bsNone;
-  end;
-
-  Result:= inherited CreateHandle(AWinControl, P);
+  Result:= inherited CreateHandle(AWinControl, AParams);
 
   if not (csDesigning in AWinControl.ComponentState) then begin
     EnableDarkStyle(Result);
+    ApplyControlBorder(Result, AWinControl, ContainerBorderStyle, cbpPlain);
     SetWindowSubclass(Result, @ListBoxWindowProc2, ID_SUB_LISTBOX, 0);
     TCustomListBox(AWinControl).Color:= SysColor[COLOR_WINDOW];
     AWinControl.Font.Color:= SysColor[COLOR_WINDOWTEXT];
@@ -944,17 +913,12 @@ end;
 
 class function TWin32WSCustomListViewDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
-var
-  P: TCreateParams;
 begin
-  P:= AParams;
-  P.ExStyle:= P.ExStyle and not WS_EX_CLIENTEDGE;
-  if DrawControl.BorderStyleOverride then
-    TCustomListView(AWinControl).BorderStyle:= bsNone;
-  Result:= inherited CreateHandle(AWinControl, P);
+  Result:= inherited CreateHandle(AWinControl, AParams);
   SetWindowSubclass(Result, @ListViewWindowProc, ID_SUB_LISTVIEW, 0);
   if not (csDesigning in AWinControl.ComponentState) then begin
      EnableDarkStyle(Result);
+     ApplyControlBorder(Result, AWinControl, ContainerBorderStyle, cbpPlain);
   end;
 end;
 
@@ -962,27 +926,65 @@ end;
 
 class function TWin32WSCustomMemoDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
-var
-  P: TCreateParams;
 begin
-  P:= AParams;
 
   if not (csDesigning in AWinControl.ComponentState) then begin
-    if DrawControl.BorderStyleOverride then
-      TCustomEdit(AWinControl).BorderStyle:= bsNone;
-    P.ExStyle:= P.ExStyle and not WS_EX_CLIENTEDGE;
     AWinControl.Color:= SysColor[COLOR_WINDOW];
     AWinControl.Font.Color:= SysColor[COLOR_WINDOWTEXT];
   end;
 
-  Result:= inherited CreateHandle(AWinControl, P);
+  Result:= inherited CreateHandle(AWinControl, AParams);
 
   if not (csDesigning in AWinControl.ComponentState) then begin
     EnableDarkStyle(Result);
+    ApplyControlBorder(Result, AWinControl, ContainerBorderStyle, cbpEdit);
   end;
 end;
 
 { TWin32WSCustomComboBoxDark }
+
+function ComboListBorderProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
+  lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
+var
+  DC: HDC;
+  Bounds: TRect;
+begin
+  Result:= DefSubclassProc(Window, Msg, wParam, lParam);
+  if (Msg <> WM_NCPAINT) and ((Msg <> WM_PRINT) or (lParam and PRF_NONCLIENT = 0) or
+    ((lParam and PRF_CHECKVISIBLE <> 0) and not IsWindowVisible(Window))) then Exit;
+  if GetWindowLongPtr(Window, GWL_STYLE) and WS_BORDER = 0 then Exit;
+  if not Windows.GetWindowRect(Window, Bounds) then Exit;
+  OffsetRect(Bounds, -Bounds.Left, -Bounds.Top);
+  if Msg = WM_PRINT then
+    DC:= HDC(wParam)
+  else
+    DC:= GetWindowDC(Window);
+  if DC = 0 then Exit;
+  try
+    Windows.FrameRect(DC, Bounds, GetSysColorBrushDark(COLOR_HIGHLIGHT));
+  finally
+    if Msg = WM_NCPAINT then
+      ReleaseDC(Window, DC);
+  end;
+end;
+
+procedure ApplyComboListBorder(Window: HWND);
+var
+  Style: LONG_PTR;
+begin
+  Style:= GetWindowLongPtr(Window, GWL_STYLE);
+  if Style and WS_BORDER = 0 then Exit;
+  case DrawControl.ControlBorderStyle of
+    cbrsPalette:
+      SetWindowSubclass(Window, @ComboListBorderProc, ID_SUB_COMBOLISTBORDER, 0);
+    cbrsNone:
+      begin
+        SetWindowLongPtr(Window, GWL_STYLE, Style and not WS_BORDER);
+        SetWindowPos(Window, 0, 0, 0, 0, 0,
+          SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE or SWP_FRAMECHANGED);
+      end;
+  end;
+end;
 
 function EnableDarkComboList(Window: HWND; out Background: COLORREF): Boolean;
 var
@@ -1059,6 +1061,10 @@ begin
       end
       else
         EnableDarkStyle(Info.hwndList);
+      if TCustomComboBox(AWinControl).Style = csSimple then
+        ApplyControlBorder(Info.hwndList, AWinControl, cbrsNative, cbpPlain)
+      else
+        ApplyComboListBorder(Info.hwndList);
     end;
 
     AllowDarkModeForWindow(Result, True);
@@ -1748,34 +1754,49 @@ begin
   end;
 end;
 
-function EditBorderWindowProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
+function ControlBorderWindowProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
   lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
 var
   DC: HDC;
-  Bounds, Client: TRect;
-  BorderColor: Integer;
+  Bounds: TRect;
+  Info: Windows.TWindowInfo;
+  BorderX, BorderY, BorderColor, FillColor: Integer;
 begin
   Result:= DefSubclassProc(Window, Msg, wParam, lParam);
   case Msg of
     WM_SETFOCUS, WM_KILLFOCUS, WM_ENABLE:
-      Windows.RedrawWindow(Window, nil, 0, RDW_INVALIDATE or RDW_FRAME);
+      if dwRefData = Ord(cbpEdit) then
+        Windows.RedrawWindow(Window, nil, 0, RDW_INVALIDATE or RDW_FRAME);
     WM_NCPAINT:
       begin
-        if not Windows.GetWindowRect(Window, Bounds) or not Windows.GetClientRect(Window, Client) then Exit;
-        MapWindowPoints(Window, 0, @Client, 2);
-        OffsetRect(Client, -Bounds.Left, -Bounds.Top);
+        Info.cbSize:= SizeOf(Info);
+        if not Windows.GetWindowInfo(Window, Info) then Exit;
+        if Info.dwExStyle and WS_EX_CLIENTEDGE = 0 then Exit;
+        BorderX:= Min(Info.rcClient.Left - Info.rcWindow.Left, Info.rcWindow.Right - Info.rcClient.Right);
+        BorderY:= Min(Info.rcClient.Top - Info.rcWindow.Top, Info.rcWindow.Bottom - Info.rcClient.Bottom);
+        if (BorderX <= 0) or (BorderY <= 0) then Exit;
+        Bounds:= Info.rcWindow;
         OffsetRect(Bounds, -Bounds.Left, -Bounds.Top);
+        BorderColor:= COLOR_GRAYTEXT;
+        FillColor:= COLOR_WINDOW;
+        case TControlBorderPaint(dwRefData) of
+          cbpEdit:begin
+            FillColor:= COLOR_BTNFACE;
+            if not IsWindowEnabled(Window) then
+              BorderColor:= COLOR_BTNSHADOW
+            else if Windows.GetFocus = Window then
+              BorderColor:= COLOR_HIGHLIGHT;
+          end;
+          cbpScrollBox:begin
+            BorderColor:= COLOR_BTNSHADOW;
+            FillColor:= COLOR_BTNHIGHLIGHT;
+          end;
+        end;
         DC:= GetWindowDC(Window);
         if DC = 0 then Exit;
         try
-          ExcludeClipRect(DC, Client.Left, Client.Top, Client.Right, Client.Bottom);
-          if not IsWindowEnabled(Window) then
-            BorderColor:= COLOR_BTNSHADOW
-          else if Windows.GetFocus = Window then
-            BorderColor:= COLOR_HIGHLIGHT
-          else
-            BorderColor:= COLOR_GRAYTEXT;
-          Windows.FillRect(DC, Bounds, GetSysColorBrushDark(COLOR_BTNFACE));
+          if ExcludeClipRect(DC, BorderX, BorderY, Bounds.Right - BorderX, Bounds.Bottom - BorderY) = ERROR then Exit;
+          Windows.FillRect(DC, Bounds, GetSysColorBrushDark(FillColor));
           Windows.FrameRect(DC, Bounds, GetSysColorBrushDark(BorderColor));
         finally
           ReleaseDC(Window, DC);
@@ -1784,25 +1805,44 @@ begin
   end;
 end;
 
-procedure ApplyEditBorder(Window: HWND; const Edit: TCustomEdit);
+procedure ApplyControlBorder(Window: HWND; const Control: TWinControl;
+  DefaultStyle: TDarkControlBorderStyle; Paint: TControlBorderPaint);
+var
+  Style: TDarkControlBorderStyle;
+  ExStyle: LONG_PTR;
 begin
-  if (Window <> 0) and (Edit.BorderStyle = bsSingle) and
-     not (csDesigning in Edit.ComponentState) then
-    SetWindowSubclass(Window, @EditBorderWindowProc, ID_SUB_EDIT, 0);
+  if (Window = 0) or (csDesigning in Control.ComponentState) then Exit;
+  ExStyle:= GetWindowLongPtr(Window, GWL_EXSTYLE);
+  if ExStyle and WS_EX_CLIENTEDGE = 0 then Exit;
+  Style:= DrawControl.ControlBorderStyle;
+  if Style = cbrsDefault then
+    Style:= DefaultStyle
+  else if Paint = cbpScrollBox then
+    Paint:= cbpPlain;
+  case Style of
+    cbrsPalette:
+      SetWindowSubclass(Window, @ControlBorderWindowProc, ID_SUB_CONTROLBORDER, Ord(Paint));
+    cbrsNone:
+      begin
+        SetWindowLongPtr(Window, GWL_EXSTYLE, ExStyle and not WS_EX_CLIENTEDGE);
+        SetWindowPos(Window, 0, 0, 0, 0, 0,
+          SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE or SWP_FRAMECHANGED);
+      end;
+  end;
 end;
 
 class function TWin32WSCustomEditDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
-  ApplyEditBorder(Result, TCustomEdit(AWinControl));
+  ApplyControlBorder(Result, AWinControl, cbrsPalette, cbpEdit);
 end;
 
 class function TWin32WSCustomFloatSpinEditDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
-  ApplyEditBorder(Result, TCustomFloatSpinEdit(AWinControl));
+  ApplyControlBorder(Result, AWinControl, cbrsPalette, cbpEdit);
 end;
 
 const
@@ -2564,6 +2604,49 @@ begin
   end;
 end;
 
+procedure DrawComboBoxBackground(DC: HDC; Part, State: Integer; const Bounds: TRect; ClipRect: PRect);
+var
+  FillColor, BorderColor, SavedDC: Integer;
+begin
+  FillColor:= COLOR_BTNFACE;
+  BorderColor:= COLOR_GRAYTEXT;
+  if State = CBXS_DISABLED then
+    BorderColor:= COLOR_BTNSHADOW
+  else if (Part = CP_READONLY) and (State in [CBRO_HOT, CBRO_PRESSED]) then
+    FillColor:= COLOR_BTNHIGHLIGHT;
+  SavedDC:= SaveDC(DC);
+  if SavedDC = 0 then Exit;
+  try
+    if ClipRect <> nil then
+      with ClipRect^ do
+        IntersectClipRect(DC, Left, Top, Right, Bottom);
+    Windows.FillRect(DC, Bounds, GetSysColorBrushDark(FillColor));
+    if DrawControl.ControlBorderStyle = cbrsPalette then
+      Windows.FrameRect(DC, Bounds, GetSysColorBrushDark(BorderColor));
+  finally
+    RestoreDC(DC, SavedDC);
+  end;
+end;
+
+function DrawComboBoxButton(hTheme: HTHEME; DC: HDC; Part, State: Integer;
+  const Bounds: TRect; ClipRect: PRect): HRESULT;
+var
+  BorderWidth: Integer;
+  ButtonClip: TRect;
+begin
+  if (State in [CBXS_HOT, CBXS_PRESSED]) and
+     (GetThemeInt(hTheme, Part, State, TMT_BORDERSIZE, BorderWidth) = S_OK) and
+     (BorderWidth > 0) then
+  begin
+    ButtonClip:= Bounds;
+    InflateRect(ButtonClip, -BorderWidth, -BorderWidth);
+    if ClipRect <> nil then
+      IntersectRect(ButtonClip, ButtonClip, ClipRect^);
+    Exit(TrampolineDrawThemeBackground(hTheme, DC, Part, State, Bounds, @ButtonClip));
+  end;
+  Result:= TrampolineDrawThemeBackground(hTheme, DC, Part, State, Bounds, ClipRect);
+end;
+
 procedure DrawComboBox(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
   pClipRect: PRECT);
 var
@@ -2874,6 +2957,7 @@ function InterceptDrawThemeBackground(hTheme: hTheme; hdc: hdc; iPartId, iStateI
 var
   Index: Integer;
   ClassName: LPCWSTR;
+  BorderStyle: TDarkControlBorderStyle;
 begin
   if assigned(ThemeClass)then
     if ThemeClass.TryGetValue(hTheme, ClassName) then
@@ -2895,9 +2979,21 @@ begin
         begin
           DrawScrollBar(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
         end
-        else if (SameText(ClassName,VSCLASS_DARK_COMBOBOX))and DrawControl.CustomDrawComboBoxs then
+        else if SameText(ClassName, VSCLASS_DARK_COMBOBOX) then
         begin
-          DrawComboBox(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
+          BorderStyle:= DrawControl.ControlBorderStyle;
+          if (iPartId in [CP_BORDER, CP_READONLY]) and
+             (BorderStyle in [cbrsPalette, cbrsNone]) then
+            DrawComboBoxBackground(hdc, iPartId, iStateId, pRect, pClipRect)
+          else if DrawControl.CustomDrawComboBoxs and
+                  ((BorderStyle <> cbrsNative) or
+                   not (iPartId in [CP_BORDER, CP_READONLY])) then
+            DrawComboBox(hTheme, hdc, iPartId, iStateId, pRect, pClipRect)
+          else if (iPartId in [CP_DROPDOWNBUTTON, CP_DROPDOWNBUTTONRIGHT, CP_DROPDOWNBUTTONLEFT]) and
+                  (BorderStyle in [cbrsPalette, cbrsNone]) then
+            DrawComboBoxButton(hTheme, hdc, iPartId, iStateId, pRect, pClipRect)
+          else
+            TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
         end
         else if SameText(ClassName, VSCLASS_DARK_BUTTON) then
         begin

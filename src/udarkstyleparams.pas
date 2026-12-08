@@ -12,6 +12,7 @@ uses
 
 type
   TSysColors=array[0..COLOR_ENDCOLORS] of TColor;
+  TPopupMenuBorderStyle=(pmbsPalette,pmbsNative,pmbsNone);
   TDrawControl=record
     TreeViewDisableHideSelection:Boolean;
     TreeViewExpandSignOverride:Boolean;
@@ -23,6 +24,7 @@ type
     CustomDrawTreeViews:Boolean;
     CustomDrawCheckBoxRadioButtons:Boolean;
     BoldCheckBoxMark:Boolean;
+    PopupMenuBorderStyle:TPopupMenuBorderStyle;
   end;
 
   TDSColors=record

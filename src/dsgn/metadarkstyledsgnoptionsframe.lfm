@@ -121,4 +121,35 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     Caption = 'Bold checkbox check marks'
     TabOrder = 3
   end
+  object PopupMenuBorderComboBox: TComboBox
+    AnchorSideLeft.Control = PopupMenuBorderLabel
+    AnchorSideLeft.Side = asrBottom
+    AnchorSideTop.Control = BoldCheckBoxMarkCheckBox
+    AnchorSideTop.Side = asrBottom
+    AnchorSideRight.Control = Owner
+    AnchorSideRight.Side = asrBottom
+    Left = 154
+    Height = 33
+    Top = 154
+    Width = 320
+    Anchors = [akTop, akLeft, akRight]
+    BorderSpacing.Top = 6
+    BorderSpacing.Right = 6
+    ItemHeight = 25
+    Style = csDropDownList
+    TabOrder = 4
+  end
+  object PopupMenuBorderLabel: TLabel
+    AnchorSideLeft.Control = Owner
+    AnchorSideTop.Control = PopupMenuBorderComboBox
+    AnchorSideTop.Side = asrCenter
+    Left = 6
+    Height = 25
+    Top = 158
+    Width = 142
+    BorderSpacing.Left = 6
+    BorderSpacing.Right = 6
+    Caption = 'Popup menu border'
+    FocusControl = PopupMenuBorderComboBox
+  end
 end

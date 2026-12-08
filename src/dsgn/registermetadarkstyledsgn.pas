@@ -46,6 +46,11 @@ begin
     bisMetaDarkStyle:Scheme.DrawControl.CustomDrawCheckBoxRadioButtons:=True;
   end;
   Scheme.DrawControl.BoldCheckBoxMark:=MetaDarkStyleDSGNOpt.BoldCheckBoxMark;
+  case MetaDarkStyleDSGNOpt.PopupMenuBorderSetting of
+    pmbNative:Scheme.DrawControl.PopupMenuBorderStyle:=pmbsNative;
+    pmbPalette:Scheme.DrawControl.PopupMenuBorderStyle:=pmbsPalette;
+    pmbNone:Scheme.DrawControl.PopupMenuBorderStyle:=pmbsNone;
+  end;
   ApplyMetaDarkStyle(Scheme);
  {$ENDIF}
 end;

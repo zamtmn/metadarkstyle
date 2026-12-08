@@ -8,7 +8,7 @@ unit uDarkStyleSchemesLoader;
 interface
 
 uses
-  SysUtils,Classes,contnrs,bufstream,
+  SysUtils,Classes,contnrs,bufstream,TypInfo,
   LazLoggerBase,
   LCLType,LCLIntf,Graphics,LCLVersion,LResources,ComCtrls,
   PScanner,PParser,PasTree,
@@ -35,6 +35,7 @@ type
           IdCustomDrawTreeViews,
           IdCustomDrawCheckBoxRadioButtons,
           IdBoldCheckBoxMark,
+          IdPopupMenuBorderStyle,
           IdCOLOR_SCROLLBAR,
           IdCOLOR_BACKGROUND,
           IdCOLOR_ACTIVECAPTION,
@@ -83,6 +84,7 @@ const
   'CUSTOMDRAWTREEVIEWS',
   'CUSTOMDRAWCHECKBOXRADIOBUTTONS',
   'BOLDCHECKBOXMARK',
+  'POPUPMENUBORDERSTYLE',
   'COLOR_SCROLLBAR',
   'COLOR_BACKGROUND',
   'COLOR_ACTIVECAPTION',
@@ -381,6 +383,15 @@ begin
          IdCustomDrawTreeViews:SetBoolean(DSC.DrawControl.CustomDrawTreeViews,Ass.Right);
 IdCustomDrawCheckBoxRadioButtons:SetBoolean(DSC.DrawControl.CustomDrawCheckBoxRadioButtons,Ass.Right);
        IdBoldCheckBoxMark:SetBoolean(DSC.DrawControl.BoldCheckBoxMark,Ass.Right);
+       IdPopupMenuBorderStyle:begin
+                         i:=-1;
+                         if Ass.Right.Kind=pekIdent then
+                           i:=GetEnumValue(TypeInfo(TPopupMenuBorderStyle),TPrimitiveExpr(Ass.Right).Value);
+                         if i<0 then
+                           raise Exception.CreateFmt('Error in line %d (expected pmbsNative, pmbsPalette or pmbsNone)',
+                             [Ass.Right.SourceLinenumber]);
+                         DSC.DrawControl.PopupMenuBorderStyle:=TPopupMenuBorderStyle(i);
+                       end;
 IdTreeViewDisableHideSelection:SetBoolean(DSC.DrawControl.TreeViewDisableHideSelection,Ass.Right);
       else
         Exception.Create(format('Error in line %d (wrong left side)',[Ass.SourceLinenumber]));

@@ -2807,11 +2807,8 @@ begin
             LCanvas.Brush.Color:= Lighter(AColor, 117);
         end
         else begin
-          if BorderStyle in [cbrsDefault, cbrsNative] then
-          begin
-            Dec(ARect.Bottom);
-            InflateRect(ARect, -1, -1);
-          end;
+          Dec(ARect.Bottom);
+          InflateRect(ARect, -1, -1);
           LCanvas.Brush.Color:= SelectedColor;
         end;
         LCanvas.FillRect(ARect);

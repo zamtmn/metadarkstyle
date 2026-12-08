@@ -267,7 +267,7 @@ var
   lid:TIdent;
 begin
   if Length(indxs)<>1 then
-    Exception.Create(format('Error in line %d (only one index allowed)',[indxs[0].SourceLinenumber]));
+    raise Exception.Create('Exactly one color index is required');
   if indxs[0] is TPrimitiveExpr then begin
     case TPrimitiveExpr(indxs[0]).Kind of
       pekIdent:begin
@@ -275,61 +275,37 @@ begin
         case lid of
           IdCOLOR_SCROLLBAR..IdCOLOR_FORM:Result:=ord(lid)-ord(IdCOLOR_SCROLLBAR);
         else
-          Exception.Create(format('Error in line %d (unknown index [%s])',[indxs[0].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
+          raise Exception.Create(format('Error in line %d (unknown index [%s])',[indxs[0].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
         end;
       end;
       pekNumber:begin
         if not TryStrToInt(TPrimitiveExpr(indxs[0]).Value,result) then
-          Exception.Create(format('Error in line %d (unknown index [%s])',[indxs[0].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
+          raise Exception.Create(format('Error in line %d (unknown index [%s])',[indxs[0].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
       end;
       else
-        Exception.Create(format('Error in line %d (unknown index [%s])',[indxs[0].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
+        raise Exception.Create(format('Error in line %d (unknown index [%s])',[indxs[0].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
     end;
   end else
-    Exception.Create(format('Error in line %d (unknown index [])',[indxs[0].SourceLinenumber]));
+    raise Exception.Create(format('Error in line %d (unknown index)',[indxs[0].SourceLinenumber]));
+  if (Result<Low(TSysColors)) or (Result>High(TSysColors)) then
+    raise Exception.CreateFmt('Error in line %d (color index out of range)',[indxs[0].SourceLinenumber]);
 end;
 
 function GetRGBColor(indxs:TPasExprArray):TColor;
 var
-  lid:TIdent;
-  r,g,b:integer;
+  Channel: array[0..2] of Integer;
+  i: Integer;
 begin
-  if Length(indxs)<>3 then
-    Exception.Create(format('Error in line %d (only 3 params allowed)',[indxs[0].SourceLinenumber]));
-  if indxs[0] is TPrimitiveExpr then begin
-    case TPrimitiveExpr(indxs[0]).Kind of
-      pekNumber:begin
-        if not TryStrToInt(TPrimitiveExpr(indxs[0]).Value,r) then
-          Exception.Create(format('Error in line %d (unknown unknown param 1 [%s])',[indxs[0].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
-      end;
-      else
-        Exception.Create(format('Error in line %d (unknown unknown param 1 [%s])',[indxs[0].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
-    end;
-  end else
-    Exception.Create(format('Error in line %d (unknown param 1 )',[indxs[0].SourceLinenumber]));
-  if indxs[1] is TPrimitiveExpr then begin
-    case TPrimitiveExpr(indxs[1]).Kind of
-      pekNumber:begin
-        if not TryStrToInt(TPrimitiveExpr(indxs[1]).Value,g) then
-          Exception.Create(format('Error in line %d (unknown unknown param 2 [%s])',[indxs[1].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
-      end;
-      else
-        Exception.Create(format('Error in line %d (unknown unknown param 2 [%s])',[indxs[1].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
-    end;
-  end else
-    Exception.Create(format('Error in line %d (unknown param 2 )',[indxs[1].SourceLinenumber]));
-  if indxs[2] is TPrimitiveExpr then begin
-    case TPrimitiveExpr(indxs[2]).Kind of
-      pekNumber:begin
-        if not TryStrToInt(TPrimitiveExpr(indxs[2]).Value,b) then
-          Exception.Create(format('Error in line %d (unknown unknown param 3 [%s])',[indxs[2].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
-      end;
-      else
-        Exception.Create(format('Error in line %d (unknown unknown param 3 [%s])',[indxs[2].SourceLinenumber,TPrimitiveExpr(indxs[0]).Value]));
-    end;
-  end else
-    Exception.Create(format('Error in line %d (unknown param 3 )',[indxs[2].SourceLinenumber]));
-  result:=RGBToColor(r,g,b);
+  if Length(indxs)<>Length(Channel) then
+    raise Exception.Create('RGBToColor requires three values');
+  for i:=Low(Channel) to High(Channel) do
+    if not (indxs[i] is TPrimitiveExpr) or
+       (TPrimitiveExpr(indxs[i]).Kind<>pekNumber) or
+       not TryStrToInt(TPrimitiveExpr(indxs[i]).Value,Channel[i]) or
+       (Channel[i]<0) or (Channel[i]>255) then
+      raise Exception.CreateFmt('Error in line %d (color value must be between 0 and 255)',
+        [indxs[i].SourceLinenumber]);
+  Result:=RGBToColor(Channel[0],Channel[1],Channel[2]);
 end;
 
 function GetColor(fn:TPASEXPR):TColor;
@@ -410,18 +386,18 @@ IdCustomDrawCheckBoxRadioButtons:SetBoolean(DSC.DrawControl.CustomDrawCheckBoxRa
                        end;
 IdTreeViewDisableHideSelection:SetBoolean(DSC.DrawControl.TreeViewDisableHideSelection,Ass.Right);
       else
-        Exception.Create(format('Error in line %d (wrong left side)',[Ass.SourceLinenumber]));
+        raise Exception.Create(format('Error in line %d (wrong left side)',[Ass.SourceLinenumber]));
       end;
     end else if Ass.Left.Kind=pekArrayParams then begin
-      if (not(Ass.Left is TParamsExpr))and(not(TParamsExpr(Ass.Left).Value is TPrimitiveExpr)) then
-        Exception.Create(format('Error in line %d (wrong left side: wrong array index)',[Ass.SourceLinenumber]));
+      if (not(Ass.Left is TParamsExpr))or(not(TParamsExpr(Ass.Left).Value is TPrimitiveExpr)) then
+        raise Exception.Create(format('Error in line %d (wrong left side: wrong array index)',[Ass.SourceLinenumber]));
       lid:=Identifer2TIdent(TPrimitiveExpr(TParamsExpr(Ass.Left).Value).Value);
       if lid<>IdColors then
-        Exception.Create(format('Error in line %d (wrong left side: only "Colors[]" allowed)',[Ass.SourceLinenumber]));
+        raise Exception.Create(format('Error in line %d (wrong left side: only "Colors[]" allowed)',[Ass.SourceLinenumber]));
       i:=GetArrayIndex(TParamsExpr(Ass.Left).Params);
       DSC.SysColor[i]:=GetColor(Ass.Right)
     end else
-      Exception.Create(format('Error in line %d (wrong left side: not ident[] or ident)',[Ass.SourceLinenumber]));
+      raise Exception.Create(format('Error in line %d (wrong left side: not ident[] or ident)',[Ass.SourceLinenumber]));
   end else
     raise Exception.Create(format('Error in line %d (wrong left side)',[Ass.SourceLinenumber]));
 end;

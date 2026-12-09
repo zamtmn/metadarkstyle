@@ -44,7 +44,7 @@ MetaDarkStyle adds dark theme to LCL/QT apps under Windows 10 or later.
 
 Set the component's properties in the Object Inspector. For a custom theme, set `SchemeFile` to a `.darkstylecolors` file. Relative paths start in the executable's folder.
 
-Install `metadarkstyleeditors.lpk` for the theme file picker and the color and border editors.
+`metadarkstyleeditors.lpk` is optional. Install it for the theme file picker and the color and border dialogs. You can also edit these properties directly in the Object Inspector.
 
 If you create the component in code, set its properties and call `Apply` before creating any forms.
 

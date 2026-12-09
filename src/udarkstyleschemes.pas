@@ -67,8 +67,6 @@ begin
   UCName:=UpperCase(AName);
   if UCName='DARK' then
     result:=DefaultDark
-  else if UCName='WHITE' then
-    result:=DefaultWhite
   else begin
     ps:=GetSchemeMutable(AName);
     if ps=nil then
@@ -177,7 +175,7 @@ begin
   DefaultDark.DrawControl.CustomDrawCheckBoxRadioButtons:=False;
   DefaultDark.DrawControl.BoldCheckBoxMark:=False;
   DefaultDark.DrawControl.PopupMenuBorderStyle:=pmbsPalette;
-  DefaultDark.DrawControl.ControlBorderStyle:=cbrsPalette;
+  DefaultDark.DrawControl.ControlBorderStyle:=cbrsDefault;
 
   DefaultWhite.SysColor[COLOR_SCROLLBAR]:=               GetSysColor(COLOR_SCROLLBAR);
   DefaultWhite.SysColor[COLOR_BACKGROUND]:=              GetSysColor(COLOR_BACKGROUND);
@@ -209,7 +207,7 @@ begin
   DefaultWhite.SysColor[COLOR_GRADIENTINACTIVECAPTION]:= GetSysColor(COLOR_GRADIENTINACTIVECAPTION);
   DefaultWhite.SysColor[COLOR_MENUHILIGHT]:=             GetSysColor(COLOR_MENUHILIGHT);
   DefaultWhite.SysColor[COLOR_MENUBAR]:=                 GetSysColor(COLOR_MENUBAR);
-  DefaultWhite.SysColor[COLOR_FORM]:=                    GetSysColor(COLOR_FORM);
+  DefaultWhite.SysColor[COLOR_FORM]:=                    DefaultWhite.SysColor[COLOR_BTNFACE];
   DefaultWhite.DrawControl.CustomDrawScrollbars:=        True;
   DefaultWhite.DrawControl.TreeViewDisableHideSelection:=False;
   DefaultWhite.DrawControl.TreeViewExpandSignOverride:=  False;
@@ -219,7 +217,7 @@ begin
   DefaultWhite.DrawControl.CustomDrawComboBoxs:=         True;
   DefaultWhite.DrawControl.CustomDrawTreeViews:=         True;
   DefaultWhite.DrawControl.PopupMenuBorderStyle:=pmbsPalette;
-  DefaultWhite.DrawControl.ControlBorderStyle:=cbrsPalette;
+  DefaultWhite.DrawControl.ControlBorderStyle:=cbrsDefault;
 end;
 
 initialization

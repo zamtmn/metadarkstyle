@@ -614,7 +614,7 @@ begin
   MenuInfo:= Default(TMenuInfo);
   MenuInfo.cbSize:= SizeOf(MenuInfo);
   MenuInfo.fMask:= MIM_BACKGROUND or MIM_APPLYTOSUBMENUS;
-  MenuInfo.hbrBack:= CreateSolidBrush(SysColor[COLOR_MENU]{RGBToColor(45, 45, 45)});
+  MenuInfo.hbrBack:= GetSysColorBrushDark(COLOR_MENU);
   SetMenuInfo(Menu, @MenuInfo);
 end;
 
@@ -873,18 +873,10 @@ begin
 end;
 
 type
-  TControlBorderPaint = (cbpPlain, cbpEdit, cbpScrollBox);
+  TControlBorderPaint = (cbpPlain, cbpEdit, cbpScrollBox, cbpOriginalEdit);
 
 procedure ApplyControlBorder(Window: HWND; const Control: TWinControl;
-  DefaultStyle: TDarkControlBorderStyle; Paint: TControlBorderPaint); forward;
-
-function ContainerBorderStyle: TDarkControlBorderStyle;
-begin
-  if DrawControl.BorderStyleOverride then
-    Result:= cbrsNone
-  else
-    Result:= cbrsNative;
-end;
+  Kind: TControlBorderKind; DefaultStyle: TDarkControlBorderStyle; Paint: TControlBorderPaint); forward;
 
 function BorderColorIndex(Focused, Enabled: Boolean): Integer;
 begin
@@ -904,7 +896,7 @@ begin
   Result:= inherited CreateHandle(AWinControl, AParams);
   if not (csDesigning in AWinControl.ComponentState) then begin
     EnableDarkStyle(Result);
-    ApplyControlBorder(Result, AWinControl, cbrsPalette, cbpScrollBox);
+    ApplyControlBorder(Result, AWinControl, cbkScrollBox, cbrsPalette, cbpScrollBox);
   end;
 end;
 
@@ -1025,12 +1017,30 @@ end;
 
 { TWin32WSWinControlDark }
 
+function IsVirtualTree(Control: TWinControl): Boolean;
+var
+  ControlClass: TClass;
+begin
+  ControlClass:= Control.ClassType;
+  while ControlClass <> nil do
+  begin
+    if ControlClass.ClassNameIs('TBaseVirtualTree') then Exit(True);
+    ControlClass:= ControlClass.ClassParent;
+  end;
+  Result:= False;
+end;
+
 class function TWin32WSWinControlDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
+var
+  Kind: TControlBorderKind;
+  Style: TDarkControlBorderStyle;
 begin
+  Kind:= cbkOther;
   if not (csDesigning in AWinControl.ComponentState) then begin
     if (AWinControl is TCustomTreeView) then
     begin
+      Kind:= cbkTreeView;
       AWinControl.Color:= SysColor[COLOR_WINDOW];
       with TCustomTreeView(AWinControl) do begin
         if DrawControl.TreeViewExpandSignOverride and not UseNativeDrawing then
@@ -1038,21 +1048,29 @@ begin
         TreeLineColor:= SysColor[COLOR_GRAYTEXT];
         ExpandSignColor:= SysColor[COLOR_GRAYTEXT];
       end;
+    end
+    else if IsVirtualTree(AWinControl) then
+      Kind:= cbkTreeView;
+    if AWinControl is TCustomGrid then
+    begin
+      Kind:= cbkGrid;
+      Style:= ControlBorderFor(DrawControl, Kind);
+      if (Style = cbrsDefault) and DrawControl.BorderStyleOverride then Style:= cbrsNone;
+      if not UseNativeDrawing then
+        with TCustomGridAccess(AWinControl) do
+          if BorderStyle = bsSingle then
+            case Style of
+              cbrsPalette: if Flat then BorderColor:= clActiveBorder;
+              cbrsNone: BorderStyle:= bsNone;
+            end;
     end;
-    if (AWinControl is TCustomGrid) and not UseNativeDrawing then
-      with TCustomGridAccess(AWinControl) do
-        if Flat and (BorderStyle = bsSingle) then
-          case DrawControl.ControlBorderStyle of
-            cbrsPalette: BorderColor:= clActiveBorder;
-            cbrsNone: BorderStyle:= bsNone;
-          end;
   end;
 
   Result:= inherited CreateHandle(AWinControl, AParams);
 
   if not (csDesigning in AWinControl.ComponentState) then begin
      EnableDarkStyle(Result);
-     ApplyControlBorder(Result, AWinControl, ContainerBorderStyle, cbpPlain);
+     ApplyControlBorder(Result, AWinControl, Kind, cbrsNone, cbpPlain);
   end;
 end;
 
@@ -1120,8 +1138,8 @@ begin
   end;
   if not (csDesigning in AWinControl.ComponentState) then begin
     AWinControl.DoubleBuffered:= True;
-    AWinControl.Color:= SysColor[COLOR_BTNFACE];
-    AWinControl.Brush.Color:= SysColor[COLOR_BTNFACE];
+    AWinControl.Color:= SysColor[COLOR_FORM];
+    AWinControl.Brush.Color:= SysColor[COLOR_FORM];
   end;
 
   Result:= inherited CreateHandle(AWinControl, AParams);
@@ -1133,7 +1151,7 @@ begin
     CustomFormWndProc:= Windows.WNDPROC(SetWindowLongPtrW(Result, GWL_WNDPROC, LONG_PTR(@FormWndProc2)));
 
   if not (csDesigning in AWinControl.ComponentState) then begin
-    AWinControl.Color:= SysColor[COLOR_BTNFACE];
+    AWinControl.Color:= SysColor[COLOR_FORM];
     AWinControl.Font.Color:= SysColor[COLOR_BTNTEXT];
   end;
 end;
@@ -1193,7 +1211,7 @@ begin
   if not (csDesigning in AWinControl.ComponentState) then begin
     if not EnableDarkListBox(Result, Background) then
       EnableDarkStyle(Result);
-    ApplyControlBorder(Result, AWinControl, ContainerBorderStyle, cbpPlain);
+    ApplyControlBorder(Result, AWinControl, cbkListBox, cbrsNone, cbpPlain);
     SetWindowSubclass(Result, @ListBoxWindowProc2, ID_SUB_LISTBOX, 0);
     TCustomListBox(AWinControl).Color:= SysColor[COLOR_WINDOW];
     AWinControl.Font.Color:= SysColor[COLOR_WINDOWTEXT];
@@ -1235,7 +1253,7 @@ begin
     SetWindowSubclass(Result, @ListViewWindowProc, ID_SUB_LISTVIEW, 0);
   if not (csDesigning in AWinControl.ComponentState) then begin
      EnableDarkStyle(Result);
-     ApplyControlBorder(Result, AWinControl, ContainerBorderStyle, cbpPlain);
+     ApplyControlBorder(Result, AWinControl, cbkListView, cbrsNone, cbpPlain);
   end;
 end;
 
@@ -1254,7 +1272,7 @@ begin
 
   if not (csDesigning in AWinControl.ComponentState) then begin
     EnableDarkStyle(Result);
-    ApplyControlBorder(Result, AWinControl, ContainerBorderStyle, cbpEdit);
+    ApplyControlBorder(Result, AWinControl, cbkMemo, cbrsNone, cbpEdit);
   end;
 end;
 
@@ -1292,7 +1310,7 @@ begin
   if UseNativeDrawing then Exit;
   Style:= GetWindowLongPtr(Window, GWL_STYLE);
   if Style and WS_BORDER = 0 then Exit;
-  case DrawControl.ControlBorderStyle of
+  case ControlBorderFor(DrawControl, cbkComboList) of
     cbrsPalette:
       SetWindowSubclass(Window, @ComboListBorderProc, ID_SUB_COMBOLISTBORDER, 0);
     cbrsNone:
@@ -1354,7 +1372,7 @@ begin
       else
         EnableDarkStyle(Info.hwndList);
       if TCustomComboBox(AWinControl).Style = csSimple then
-        ApplyControlBorder(Info.hwndList, AWinControl, cbrsNative, cbpPlain)
+        ApplyControlBorder(Info.hwndList, AWinControl, cbkComboList, cbrsNative, cbpPlain)
       else
         ApplyComboListBorder(Info.hwndList);
     end;
@@ -1936,7 +1954,8 @@ begin
   else if (hTheme = Win32Theme.Theme[teRebar]) then
     DrawRebar(hTheme,hdc,iPartId,iStateId,pRect,pClipRect)
   else if (UseNativeDrawing or ((iPartId in [TABP_PANE, TABP_BODY]) and
-          (DrawControl.ControlBorderStyle <> cbrsDefault))) and IsTheme(hTheme, teTab) then
+          ((ControlBorderFor(DrawControl, cbkTabs) <> cbrsDefault) or
+           (DrawControl.TabSurfaceStyle in [tssLighter, tssDarker])))) and IsTheme(hTheme, teTab) then
     Exit(DrawTabBackground(0, hdc, iPartId, iStateId, pRect, pClipRect))
 
   else if IsPaletteTreeSelection(hTheme, iPartId, iStateId) then
@@ -2099,7 +2118,7 @@ begin
   Result:= DefSubclassProc(Window, Msg, wParam, lParam);
   case Msg of
     WM_SETFOCUS, WM_KILLFOCUS, WM_ENABLE:
-      if dwRefData = Ord(cbpEdit) then
+      if dwRefData in [Ord(cbpEdit), Ord(cbpOriginalEdit)] then
         Windows.RedrawWindow(Window, nil, 0, RDW_INVALIDATE or RDW_FRAME);
     WM_NCPAINT, WM_PRINT:
       begin
@@ -2107,7 +2126,7 @@ begin
           ((lParam and PRF_CHECKVISIBLE <> 0) and not IsWindowVisible(Window))) then Exit;
         Info.cbSize:= SizeOf(Info);
         if not Windows.GetWindowInfo(Window, Info) then Exit;
-        if Info.dwExStyle and WS_EX_CLIENTEDGE = 0 then Exit;
+        if (Info.dwExStyle and WS_EX_CLIENTEDGE = 0) and (Info.dwStyle and WS_BORDER = 0) then Exit;
         BorderX:= Min(Info.rcClient.Left - Info.rcWindow.Left, Info.rcWindow.Right - Info.rcClient.Right);
         BorderY:= Min(Info.rcClient.Top - Info.rcWindow.Top, Info.rcWindow.Bottom - Info.rcClient.Bottom);
         if (BorderX <= 0) or (BorderY <= 0) then Exit;
@@ -2116,9 +2135,11 @@ begin
         BorderColor:= BorderColorIndex(False, IsWindowEnabled(Window));
         FillColor:= COLOR_WINDOW;
         case TControlBorderPaint(dwRefData) of
-          cbpEdit:begin
+          cbpEdit, cbpOriginalEdit:begin
             FillColor:= COLOR_BTNFACE;
             BorderColor:= BorderColorIndex(Windows.GetFocus = Window, IsWindowEnabled(Window));
+            if (dwRefData = Ord(cbpOriginalEdit)) and (BorderColor = COLOR_ACTIVEBORDER) then
+              BorderColor:= COLOR_GRAYTEXT;
           end;
           cbpScrollBox:begin
             BorderColor:= COLOR_BTNSHADOW;
@@ -2145,17 +2166,25 @@ begin
 end;
 
 procedure ApplyControlBorder(Window: HWND; const Control: TWinControl;
-  DefaultStyle: TDarkControlBorderStyle; Paint: TControlBorderPaint);
+  Kind: TControlBorderKind; DefaultStyle: TDarkControlBorderStyle; Paint: TControlBorderPaint);
 var
   Style: TDarkControlBorderStyle;
-  ExStyle: LONG_PTR;
+  ExStyle, WindowStyle: LONG_PTR;
+  RemoveWindowBorder: Boolean;
 begin
-  if (Window = 0) or (csDesigning in Control.ComponentState) or UseNativeDrawing then Exit;
+  if (Window = 0) or (csDesigning in Control.ComponentState) or
+     IsLightDesignerControl(Control) or UseNativeDrawing then Exit;
   ExStyle:= GetWindowLongPtr(Window, GWL_EXSTYLE);
-  if ExStyle and WS_EX_CLIENTEDGE = 0 then Exit;
-  Style:= DrawControl.ControlBorderStyle;
+  WindowStyle:= GetWindowLongPtr(Window, GWL_STYLE);
+  if (ExStyle and WS_EX_CLIENTEDGE = 0) and (WindowStyle and WS_BORDER = 0) then Exit;
+  Style:= ControlBorderFor(DrawControl, Kind);
+  RemoveWindowBorder:= Style = cbrsNone;
   if Style = cbrsDefault then
-    Style:= DefaultStyle
+  begin
+    Style:= DefaultStyle;
+    RemoveWindowBorder:= DrawControl.BorderStyleOverride;
+    if Kind in [cbkEdit, cbkSpinEdit] then Paint:= cbpOriginalEdit;
+  end
   else if Paint = cbpScrollBox then
     Paint:= cbpPlain;
   case Style of
@@ -2164,6 +2193,8 @@ begin
     cbrsNone:
       begin
         SetWindowLongPtr(Window, GWL_EXSTYLE, ExStyle and not WS_EX_CLIENTEDGE);
+        if RemoveWindowBorder then
+          SetWindowLongPtr(Window, GWL_STYLE, WindowStyle and not WS_BORDER);
         SetWindowPos(Window, 0, 0, 0, 0, 0,
           SWP_NOMOVE or SWP_NOSIZE or SWP_NOZORDER or SWP_NOACTIVATE or SWP_FRAMECHANGED);
       end;
@@ -2174,14 +2205,14 @@ class function TWin32WSCustomEditDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
-  ApplyControlBorder(Result, AWinControl, cbrsPalette, cbpEdit);
+  ApplyControlBorder(Result, AWinControl, cbkEdit, cbrsPalette, cbpEdit);
 end;
 
 class function TWin32WSCustomFloatSpinEditDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
-  ApplyControlBorder(Result, AWinControl, cbrsPalette, cbpEdit);
+  ApplyControlBorder(Result, AWinControl, cbkSpinEdit, cbrsPalette, cbpEdit);
 end;
 
 const
@@ -2379,6 +2410,15 @@ begin
     ScreenFormEvent(nil,nil,Form as TForm);
 end;
 
+procedure UpdateDefaultButtonColors;
+begin
+  if not Assigned(LightDesigner) then
+  begin
+    DefBtnColors[dctFont]:= SysColor[COLOR_BTNTEXT];
+    DefBtnColors[dctBrush]:= SysColor[COLOR_BTNFACE];
+  end;
+end;
+
 {
   Override several widgetset controls
 }
@@ -2394,11 +2434,7 @@ begin
 
   OpenThemeData:= @InterceptOpenThemeData;
 
-  if not Assigned(LightDesigner) then
-  begin
-    DefBtnColors[dctFont]:= SysColor[COLOR_BTNTEXT];
-    DefBtnColors[dctBrush]:= SysColor[COLOR_BTNFACE];
-  end;
+  UpdateDefaultButtonColors;
 
   Handler.Code:= @ScreenFormEvent;
   Screen.AddHandlerFormVisibleChanged(TScreenFormEvent(Handler), True);
@@ -2547,10 +2583,35 @@ begin
   end;
 end;
 
+function EditBorderKind(DC: HDC): TControlBorderKind;
+var
+  Window: HWND;
+  Info: PWin32WindowInfo;
+  Control: TWinControl;
+begin
+  Window:= WindowFromDC(DC);
+  while Window <> 0 do
+  begin
+    Info:= GetWin32WindowInfo(Window);
+    if Assigned(Info) then
+    begin
+      Control:= Info^.WinControl;
+      if Control = nil then Control:= Info^.AWinControl;
+      if Control is TCustomFloatSpinEdit then Exit(cbkSpinEdit);
+      if Control is TCustomMemo then Exit(cbkMemo);
+      if Control is TCustomComboBox then Exit(cbkComboBox);
+      if Control is TCustomEdit then Break;
+    end;
+    Window:= GetAncestor(Window, GA_PARENT);
+  end;
+  Result:= cbkEdit;
+end;
+
 procedure DrawEdit(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
   pClipRect: PRECT);
 var
-  DCState: Integer;
+  DCState, BorderColor: Integer;
+  Style: TDarkControlBorderStyle;
 begin
   if UseNativeDrawing and
      DrawNativeDarkBackground(0, VSCLASS_DARK_EDIT, hdc, iPartId, iStateId, pRect, pClipRect) then Exit;
@@ -2559,16 +2620,24 @@ begin
     TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
     Exit;
   end;
-  if DrawControl.ControlBorderStyle = cbrsNone then Exit;
-  if (DrawControl.ControlBorderStyle = cbrsNative) and
+  Style:= ControlBorderFor(DrawControl, EditBorderKind(hdc));
+  if Style = cbrsNone then Exit;
+  if (Style = cbrsNative) and
      DrawNativeDarkBackground(0, VSCLASS_DARK_EDIT, hdc, iPartId, iStateId, pRect, pClipRect) then Exit;
+  BorderColor:= BorderColorIndex(iStateId in [ETS_FOCUSED, ETS_SELECTED], iStateId <> ETS_DISABLED);
+  if Style = cbrsDefault then
+    case iStateId of
+      ETS_HOT, ETS_FOCUSED, ETS_SELECTED: BorderColor:= COLOR_BTNTEXT;
+      ETS_DISABLED, ETS_READONLY: BorderColor:= COLOR_BTNHIGHLIGHT;
+    else
+      BorderColor:= COLOR_GRAYTEXT;
+    end;
   DCState:= SaveDC(hdc);
   if DCState = 0 then Exit;
   try
     if Assigned(pClipRect) then
       with pClipRect^ do IntersectClipRect(hdc, Left, Top, Right, Bottom);
-    Windows.FrameRect(hdc, pRect, GetSysColorBrushDark(BorderColorIndex(
-      iStateId in [ETS_FOCUSED, ETS_SELECTED], iStateId <> ETS_DISABLED)));
+    Windows.FrameRect(hdc, pRect, GetSysColorBrushDark(BorderColor));
   finally
     RestoreDC(hdc, DCState);
   end;
@@ -2650,9 +2719,11 @@ procedure DrawGroupBox(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; con
 var
   LCanvas: TCanvas;
   DCState: Integer;
+  Style: TDarkControlBorderStyle;
 begin
-  if DrawControl.ControlBorderStyle = cbrsNone then Exit;
-  if (DrawControl.ControlBorderStyle = cbrsNative) and
+  Style:= ControlBorderFor(DrawControl, cbkGroupBox);
+  if Style = cbrsNone then Exit;
+  if (Style = cbrsNative) and
      DrawNativeDarkBackground(0, VSCLASS_DARK_BUTTON, hdc, iPartId, iStateId, pRect, pClipRect) then Exit;
   DCState:= SaveDC(hdc);
   if DCState = 0 then Exit;
@@ -2664,7 +2735,10 @@ begin
 
     // Draw border
     LCanvas.Brush.Style:= bsClear;
-    LCanvas.Pen.Color:= SysColor[BorderColorIndex(False, iStateId <> GBS_DISABLED)];
+    if Style = cbrsDefault then
+      LCanvas.Pen.Color:= SysColor[COLOR_BTNHIGHLIGHT]
+    else
+      LCanvas.Pen.Color:= SysColor[BorderColorIndex(False, iStateId <> GBS_DISABLED)];
     LCanvas.RoundRect(pRect, 10, 10);
   finally
     LCanvas.Handle:= 0;
@@ -2989,7 +3063,8 @@ begin
   end;
 end;
 
-procedure DrawComboBoxBackground(DC: HDC; Part, State: Integer; const Bounds: TRect; ClipRect: PRect);
+procedure DrawComboBoxBackground(DC: HDC; Part, State: Integer; const Bounds: TRect;
+  ClipRect: PRect; Border: Boolean);
 var
   FillColor, BorderColor, SavedDC: Integer;
 begin
@@ -3005,7 +3080,7 @@ begin
       with ClipRect^ do
         IntersectClipRect(DC, Left, Top, Right, Bottom);
     Windows.FillRect(DC, Bounds, GetSysColorBrushDark(FillColor));
-    if DrawControl.ControlBorderStyle = cbrsPalette then
+    if Border then
       Windows.FrameRect(DC, Bounds, GetSysColorBrushDark(BorderColor));
   finally
     RestoreDC(DC, SavedDC);
@@ -3116,12 +3191,12 @@ var
   FillTabSurface, DarkerSurface: Boolean;
 begin
   Result:= S_OK;
-  BorderStyle:= DrawControl.ControlBorderStyle;
+  BorderStyle:= ControlBorderFor(DrawControl, cbkTabs);
   if (UseNativeDrawing or (BorderStyle = cbrsNative)) and
      (lstrcmpiW(VSCLASS_DARK_TAB, VSCLASS_DARK_TAB2) = 0) and
      DrawNativeDarkBackground(Theme, VSCLASS_DARK_TAB, DC, Part, State, Bounds, ClipRect) then Exit;
 
-  FillTabSurface:= (BorderStyle in [cbrsPalette, cbrsNone]) and
+  FillTabSurface:= not UseNativeDrawing and (BorderStyle <> cbrsNative) and
     (DrawControl.TabSurfaceStyle in [tssLighter, tssDarker]) and TabStripVisible(DC);
   DarkerSurface:= FillTabSurface and (DrawControl.TabSurfaceStyle = tssDarker);
   LCanvas:= TCanvas.Create;
@@ -3211,7 +3286,7 @@ begin
           LCanvas.FillRect(Bounds);
       end;
       TABP_BODY:
-        if BorderStyle <> cbrsDefault then
+        if (BorderStyle <> cbrsDefault) or FillTabSurface then
         begin
           LCanvas.Brush.Color:= PaneColor;
           LCanvas.FillRect(Bounds);
@@ -3426,10 +3501,10 @@ begin
         begin
           if UseNativeDrawing and
              DrawNativeDarkBackground(hTheme, nil, hdc, iPartId, iStateId, pRect, pClipRect) then Exit(S_OK);
-          BorderStyle:= DrawControl.ControlBorderStyle;
+          BorderStyle:= ControlBorderFor(DrawControl, cbkComboBox);
           if (iPartId in [CP_BORDER, CP_READONLY]) and
              (BorderStyle in [cbrsPalette, cbrsNone]) then
-            DrawComboBoxBackground(hdc, iPartId, iStateId, pRect, pClipRect)
+            DrawComboBoxBackground(hdc, iPartId, iStateId, pRect, pClipRect, BorderStyle = cbrsPalette)
           else if DrawControl.CustomDrawComboBoxs and
                   ((BorderStyle <> cbrsNative) or
                    not (iPartId in [CP_BORDER, CP_READONLY])) then
@@ -3513,12 +3588,28 @@ procedure SetColorsScheme(Scheme:TDSColors);
 var
   Index: Integer;
 begin
-  for Index:= 0 to High(SysColorBrush) do
-    SysColorBrush[Index] := 0;
-  SysColor:=Scheme.SysColor;
-  DrawControl.CustomDrawCheckBoxRadioButtons:=Scheme.DrawControl.CustomDrawCheckBoxRadioButtons;
-  DrawControl.BoldCheckBoxMark:=Scheme.DrawControl.BoldCheckBoxMark;
-  DrawControl.PopupMenuBorderStyle:=Scheme.DrawControl.PopupMenuBorderStyle;
+  if not IsDarkModeEnabled then Exit;
+  if not CompareMem(@SysColor, @Scheme.SysColor, SizeOf(SysColor)) then
+  begin
+    BrushResourceCache.Lock;
+    try
+      BrushResourceCache.Clear;
+    finally
+      BrushResourceCache.Unlock;
+    end;
+    for Index:= Low(SysColorBrush) to High(SysColorBrush) do
+      if (SysColorBrush[Index] <> 0) and (SysColor[Index] <> Scheme.SysColor[Index]) then
+      begin
+        DeleteObjectOld(SysColorBrush[Index]);
+        SysColorBrush[Index]:= 0;
+      end;
+    InitializeColors(Scheme);
+    UpdateDefaultButtonColors;
+    if Application.Handle <> 0 then
+      SendMessage(HWND(Application.Handle), WM_SYSCOLORCHANGE, 0, 0);
+  end
+  else
+    DrawControl:= Scheme.DrawControl;
 end;
 
 function WinRegister(ClassName: PWideChar): Boolean;

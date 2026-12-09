@@ -18,6 +18,9 @@ procedure Register;
 
 implementation
 
+uses
+  MetaDarkStylePropertyEditors;
+
 function AppModeOpt2PreferredAppMode(am:TAppModeOpt):TPreferredAppMode;
 begin
   case am of
@@ -45,6 +48,7 @@ begin
   begin
     ApplyStyleOverrides(Scheme, ButtonIndicatorStyle, CheckMark, ControlBorderStyle,
       PopupMenuBorderSetting, TabSurfaceStyle);
+    ApplyControlBorderOverrides(Scheme, ControlBorders);
     ApplyMetaDarkStyle(Scheme, PreferredAppMode, AlwaysUseNative, LightFormDesigner);
   end;
  {$ENDIF}
@@ -52,6 +56,7 @@ end;
 
 procedure Register;
 begin
+  MetaDarkStylePropertyEditors.Register;
   MetaDarkStyleOptionsID:=RegisterIDEOptionsEditor(GroupEnvironment,
                                                    TDarkStyleDSGNOptionsFrame,
                                                    MetaDarkStyleOptionsID)^.Index;

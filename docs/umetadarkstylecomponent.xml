@@ -14,6 +14,18 @@
           <p>Call after setting the properties on a component created in code and before creating the application's forms. A component placed in the designer applies its settings when loaded at runtime.</p>
         </descr>
       </element>
+      <element name="TMetaDarkStyle.BaseScheme">
+        <short>Reads the selected palette and control settings.</short>
+        <descr>
+          <p>Returns the built-in scheme and sets Error if SchemeFile cannot be read. An optional ExecutableDirectory gives the base for relative paths.</p>
+        </descr>
+      </element>
+      <element name="TMetaDarkStyle.ResolveScheme">
+        <short>Returns the selected scheme with the component's overrides applied.</short>
+        <descr>
+          <p>Use Error to check for a theme file failure. This method resolves the scheme without applying it to the application.</p>
+        </descr>
+      </element>
       <element name="TMetaDarkStyle.Enabled">
         <short>Allows this component to apply the theme.</short>
         <descr>
@@ -29,7 +41,7 @@
       <element name="TMetaDarkStyle.ColorScheme">
         <short>Selects the built-in color scheme and its style defaults.</short>
         <descr>
-          <p>Choose Dark, White, or CustomDark. A successfully loaded SchemeFile takes precedence.</p>
+          <p>Choose mdsDark or mdsCustomDark. A successfully loaded SchemeFile takes precedence. Set AppMode to pamForceLight for native light mode.</p>
         </descr>
       </element>
       <element name="TMetaDarkStyle.SchemeFile">
@@ -38,7 +50,7 @@
           <p>Relative paths start at the executable's folder. Leave empty to use ColorScheme. Style choices set on this component also apply to a scheme loaded from a file.</p>
         </descr>
       </element>
-      <element name="TMetaDarkStyle.ButtonIndicatorStyle">
+      <element name="TMetaDarkStyle.CheckBoxRadioButtonStyle">
         <short>Chooses how Win32 checkboxes and radio buttons are drawn.</short>
         <descr>
           <p>Use the color scheme's setting, the native Windows indicators, or the MetaDarkStyle indicators.</p>
@@ -47,7 +59,7 @@
       <element name="TMetaDarkStyle.AlwaysUseNative">
         <short>Prefers the platform's native control appearance.</short>
         <descr>
-          <p>On Win32, native dark drawing takes precedence where it is available. The color scheme still supplies the palette and fallback drawing. On Qt for Windows, this keeps the platform's current Qt style and palette.</p>
+          <p>On Win32, native dark drawing takes precedence where it is available. It suppresses custom tab fills, bold check marks, and popup menu border overrides. The color scheme still supplies the palette and fallback drawing. On Qt for Windows, this keeps the platform's current Qt style and palette.</p>
         </descr>
       </element>
       <element name="TMetaDarkStyle.CheckMark">
@@ -57,15 +69,57 @@
         </descr>
       </element>
       <element name="TMetaDarkStyle.ControlBorderStyle">
-        <short>Chooses how Win32 control borders are drawn.</short>
+        <short>Sets the default Win32 control border style.</short>
         <descr>
-          <p>Use the color scheme's setting, native Windows borders, palette-colored borders, or no borders. Controls configured as borderless stay borderless.</p>
+          <p>Use the color scheme's setting, Original, Native, Palette, or None. Built-in schemes use the original MetaDarkStyle borders.</p>
+        </descr>
+      </element>
+      <element name="TMetaDarkStyle.Colors">
+        <short>Overrides individual palette colors.</short>
+        <descr>
+          <p>Expand Colors to change the palette. clDefault inherits the value from ColorScheme or SchemeFile. With metadarkstyledsgn installed, the Object Inspector shows the swatch for the inherited color.</p>
+        </descr>
+      </element>
+      <element name="TMetaDarkStyle.Controls">
+        <short>Overrides control drawing settings from the scheme.</short>
+        <descr>
+          <p>Expand Controls to configure custom scrollbar, push button, combo box and tree drawing. Inherit preserves each setting from the chosen scheme or file.</p>
+        </descr>
+      </element>
+      <element name="TMetaDarkStyleControls.CustomScrollbars">
+        <short>Uses MetaDarkStyle drawing for scrollbars.</short>
+      </element>
+      <element name="TMetaDarkStyleControls.CustomPushButtons">
+        <short>Uses MetaDarkStyle drawing for push buttons.</short>
+      </element>
+      <element name="TMetaDarkStyleControls.CustomComboBoxes">
+        <short>Uses MetaDarkStyle drawing for combo boxes.</short>
+      </element>
+      <element name="TMetaDarkStyleControls.CustomTreeSelection">
+        <short>Uses the palette to draw tree selection.</short>
+      </element>
+      <element name="TMetaDarkStyleControls.KeepTreeSelectionWithoutFocus">
+        <short>Keeps the tree selection bright when focus moves away.</short>
+      </element>
+      <element name="TMetaDarkStyleControls.HideOriginalContainerBorders">
+        <short>Hides container borders that use the original border style.</short>
+      </element>
+      <element name="TMetaDarkStyleControls.TreeExpandSign">
+        <short>Sets the tree expand and collapse symbol.</short>
+        <descr>
+          <p>mesInherit uses the scheme setting. mesControl keeps the control's own symbol.</p>
+        </descr>
+      </element>
+      <element name="TMetaDarkStyle.ControlBorders">
+        <short>Sets the Win32 border style for individual control types.</short>
+        <descr>
+          <p>Expand this property to set a border style for a control type, such as Memos or ComboDropdowns. An unset entry inherits the scheme's setting for that type or the default control border. Controls configured as borderless stay borderless.</p>
         </descr>
       </element>
       <element name="TMetaDarkStyle.TabSurfaceStyle">
         <short>Chooses the fill where a selected Win32 tab meets its page.</short>
         <descr>
-          <p>The built-in schemes use Original (no fill), with a lighter selected tab and the base page color. Light fill matches the page to the selected tab. Dark fill matches the selected tab to the page. This setting applies to visible tab strips with Palette and None control borders.</p>
+          <p>The built-in schemes use Original (no fill), with a lighter selected tab and the base page color. Light fill matches the page to the selected tab. Dark fill matches the selected tab to the page. Native tabs use the Windows fill.</p>
         </descr>
       </element>
       <element name="TMetaDarkStyle.PopupMenuBorderStyle">

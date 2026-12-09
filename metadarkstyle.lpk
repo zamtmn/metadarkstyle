@@ -31,6 +31,10 @@
         <UnitName Value="uDarkStyleParams"/>
       </Item>
       <Item>
+        <Filename Value="src\ucontrolbordersframe.pas"/>
+        <UnitName Value="uControlBordersFrame"/>
+      </Item>
+      <Item>
         <Filename Value="src\udarkstyleschemes.pas"/>
         <UnitName Value="uDarkStyleSchemes"/>
       </Item>

@@ -38,23 +38,15 @@ MetaDarkStyle adds dark theme to LCL/QT apps under Windows 10 or later.
 
 ## Use in an application
 
-Install `metadarkstyle.lpk` and add `TMetaDarkStyle` from the MetaDarkStyle palette to a data module. In Project Options > Forms, auto-create that module before the main form.
+1. Install `metadarkstyle.lpk`.
+2. In your project, choose **File > New > Data Module**. Add one `TMetaDarkStyle` from the **MetaDarkStyle** palette and save the module.
+3. Under **Project > Project Options > Forms**, put the data module above the main form in **Auto-create forms**.
 
-Set `AppMode` and `ColorScheme` in the Object Inspector. The default app mode follows Windows at startup. For a custom palette, set `SchemeFile` to a `.darkstylecolors` file. Relative paths start at the executable's directory.
+Set the component's properties in the Object Inspector. For a custom theme, set `SchemeFile` to a `.darkstylecolors` file. Relative paths start in the executable's folder.
 
-You can also create the component in Pascal, set its properties, and call `Apply` before creating your forms.
+Install `metadarkstyleeditors.lpk` for the theme file picker and the color and border editors.
 
-Set `AlwaysUseNative` to prefer native Win32 control drawing where available. On Qt for Windows it keeps the current Qt style and palette.
-
-### Win32 options
-
-The Dark scheme uses Windows checkboxes and radio buttons. Set `CheckMark` to `mcmBold` for a heavier Windows check mark.
-
-`ControlBorderStyle` and `PopupMenuBorderStyle` can inherit the scheme or use Native, Palette, or None. Palette is the built-in default. See the [control border](examples/controlborders) and [popup menu](examples/popupmenuborders) examples.
-
-`TabSurfaceStyle` applies to visible tab strips in Palette and None modes. The built-in schemes default to **Original (no fill)**, with a lighter selected tab and the base page color. **Light fill** matches the page to the selected tab. **Dark fill** matches the selected tab to the page.
-
-Qt uses the scheme colors with its own borders and indicators.
+If you create the component in code, set its properties and call `Apply` before creating any forms.
 
 ## License
 

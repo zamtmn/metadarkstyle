@@ -26,6 +26,7 @@ resourcestring
   RSBorderNative='Native';
   RSBorderPalette='Palette';
   RSBorderNone='None';
+  RSBorderOriginal='Original';
   RSSurfaceLightFill='Light fill';
   RSSurfaceDarkFill='Dark fill';
   RSSurfaceNoFill='Original (no fill)';
@@ -43,7 +44,7 @@ const
   PopupMenuBorderSettingNames:array[TPopupMenuBorderSetting] of String=(
     RSIndicatorScheme,RSBorderNative,RSBorderPalette,RSBorderNone);
   ControlBorderStyleNames:array[TDarkControlBorderStyle] of String=(
-    RSIndicatorScheme,RSBorderNative,RSBorderPalette,RSBorderNone);
+    RSIndicatorScheme,RSBorderNative,RSBorderPalette,RSBorderNone,RSBorderOriginal);
   TabSurfaceStyleNames:array[TTabSurfaceStyle] of String=(
     RSIndicatorScheme,RSSurfaceLightFill,RSSurfaceDarkFill,RSSurfaceNoFill);
 
@@ -66,6 +67,7 @@ type
       FCheckMark:TMetaDarkStyleCheckMark;
       FPopupMenuBorderSetting:TPopupMenuBorderSetting;
       FControlBorderStyle:TDarkControlBorderStyle;
+      FControlBorders:TControlBorderStyles;
       FTabSurfaceStyle:TTabSurfaceStyle;
       FAlwaysUseNative:Boolean;
       FLightFormDesigner:Boolean;
@@ -77,6 +79,7 @@ type
     procedure SetCheckMark(AValue:TMetaDarkStyleCheckMark);
     procedure SetPopupMenuBorderSetting(AValue:TPopupMenuBorderSetting);
     procedure SetControlBorderStyle(AValue:TDarkControlBorderStyle);
+    procedure SetControlBorders(const AValue:TControlBorderStyles);
     procedure SetTabSurfaceStyle(AValue:TTabSurfaceStyle);
     procedure SetAlwaysUseNative(AValue:Boolean);
     procedure SetLightFormDesigner(AValue:Boolean);
@@ -100,6 +103,7 @@ type
     property CheckMark:TMetaDarkStyleCheckMark read FCheckMark write SetCheckMark;
     property PopupMenuBorderSetting:TPopupMenuBorderSetting read FPopupMenuBorderSetting write SetPopupMenuBorderSetting;
     property ControlBorderStyle:TDarkControlBorderStyle read FControlBorderStyle write SetControlBorderStyle;
+    property ControlBorders:TControlBorderStyles read FControlBorders write SetControlBorders;
     property TabSurfaceStyle:TTabSurfaceStyle read FTabSurfaceStyle write SetTabSurfaceStyle;
     property AlwaysUseNative:Boolean read FAlwaysUseNative write SetAlwaysUseNative;
     property LightFormDesigner:Boolean read FLightFormDesigner write SetLightFormDesigner;
@@ -112,6 +116,9 @@ var
   MetaDarkStyleDSGNOpt: TMetaDarkStyleDSGNOptions = nil;
 
 implementation
+
+uses
+  TypInfo;
 
 { TDockedOptions }
 
@@ -167,6 +174,13 @@ procedure TMetaDarkStyleDSGNOptions.SetControlBorderStyle(AValue:TDarkControlBor
 begin
   if FControlBorderStyle=AValue then Exit;
   FControlBorderStyle:=AValue;
+  IncreaseChangeStamp;
+end;
+
+procedure TMetaDarkStyleDSGNOptions.SetControlBorders(const AValue:TControlBorderStyles);
+begin
+  if CompareMem(@FControlBorders,@AValue,SizeOf(FControlBorders)) then Exit;
+  FControlBorders:=AValue;
   IncreaseChangeStamp;
 end;
 
@@ -229,6 +243,7 @@ end;
 procedure TMetaDarkStyleDSGNOptions.SaveToFile(AFilename: String);
 var
   Cfg: TConfigStorage;
+  Kind: TControlBorderKind;
 begin
   Cfg:=GetIDEConfigStorage(AFilename,False);
   try
@@ -239,6 +254,9 @@ begin
     Cfg.DeletePath('BoldCheckBoxMark');
     Cfg.SetDeleteValue('PopupMenuBorderStyle/Value',Ord(PopupMenuBorderSetting),Ord(DefaultPopupMenuBorderSetting));
     Cfg.SetDeleteValue('ControlBorderStyle/Value',Ord(ControlBorderStyle),Ord(DefaultControlBorderStyle));
+    for Kind:=Low(Kind) to High(Kind) do
+      Cfg.SetDeleteValue('ControlBorders/'+GetEnumName(TypeInfo(TControlBorderKind),Ord(Kind)),
+        Ord(FControlBorders[Kind]),Ord(cbrsDefault));
     Cfg.SetDeleteValue('TabSurfaceStyle/Value',Ord(TabSurfaceStyle),Ord(DefaultTabSurfaceStyle));
     Cfg.SetDeleteValue('AlwaysUseNative/Value',AlwaysUseNative,False);
     Cfg.SetDeleteValue('LightFormDesigner/Value',LightFormDesigner,False);
@@ -264,6 +282,8 @@ var
   CheckMarkIndex: Integer;
   BorderSetting: Integer;
   BorderStyle: Integer;
+  Borders: TControlBorderStyles;
+  Kind: TControlBorderKind;
   TabSurface: Integer;
   LegacyCheckMark: String;
 begin
@@ -304,6 +324,17 @@ begin
       ControlBorderStyle:= TDarkControlBorderStyle(BorderStyle)
     else
       ControlBorderStyle:= DefaultControlBorderStyle;
+    for Kind:=Low(Kind) to High(Kind) do
+    begin
+      BorderStyle:=Cfg.GetValue('ControlBorders/'+GetEnumName(TypeInfo(TControlBorderKind),Ord(Kind)),
+        Ord(cbrsDefault));
+      if (BorderStyle>=Ord(Low(TDarkControlBorderStyle))) and
+         (BorderStyle<=Ord(High(TDarkControlBorderStyle))) then
+        Borders[Kind]:=TDarkControlBorderStyle(BorderStyle)
+      else
+        Borders[Kind]:=cbrsDefault;
+    end;
+    ControlBorders:=Borders;
     TabSurface:= Cfg.GetValue('TabSurfaceStyle/Value',Ord(DefaultTabSurfaceStyle));
     if (TabSurface >= Ord(Low(TTabSurfaceStyle))) and
        (TabSurface <= Ord(High(TTabSurfaceStyle))) then

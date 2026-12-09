@@ -9,8 +9,8 @@ interface
 
 uses
   uMetaDarkStyle, uMetaDarkStyleComponent, uDarkStyleParams,
-  uDarkStyleSchemes, uDarkStyleSchemesLoader, uDarkStyleSchemesAdditional,
-  LazarusPackageIntf;
+  uControlBordersFrame, uDarkStyleSchemes, uDarkStyleSchemesLoader,
+  uDarkStyleSchemesAdditional, LazarusPackageIntf;
 
 implementation
 

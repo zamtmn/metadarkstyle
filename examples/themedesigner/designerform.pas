@@ -6,12 +6,16 @@ interface
 
 uses
   Classes, Forms, Controls, Graphics, StdCtrls, ComCtrls, ExtCtrls, Dialogs,
-  Grids, UTF8Process, uDarkStyleParams;
+  Grids, UTF8Process, uDarkStyleParams, uControlBordersFrame;
 
 type
   TThemeDesignerForm = class(TForm)
     FileBar, ColorBar: TPanel;
     PresetList, ControlBorderList, PopupBorderList, ExpandSignList, TabSurfaceList: TComboBox;
+    BordersTab: TTabSheet;
+    BorderScroll: TScrollBox;
+    BorderDefaults: TPanel;
+    BorderSettings: TControlBordersFrame;
     NewButton, OpenButton, SaveButton, CloneButton, PreviewButton: TButton;
     PickButton: TButton;
     Pages: TPageControl;
@@ -25,6 +29,7 @@ type
     OpenDialog: TOpenDialog;
     SaveDialog: TSaveDialog;
     ColorDialog: TColorDialog;
+    PreviewUpdateTimer: TTimer;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
@@ -36,11 +41,14 @@ type
     procedure PreviewClick(Sender: TObject);
     procedure PickClick(Sender: TObject);
     procedure HexEditingDone(Sender: TObject);
+    procedure HexChanged(Sender: TObject);
+    procedure PreviewUpdate(Sender: TObject);
     procedure ColorsGridSelectCell(Sender: TObject; ACol, ARow: Integer; var CanSelect: Boolean);
     procedure ColorsGridDblClick(Sender: TObject);
     procedure ColorsGridDrawCell(Sender: TObject; ACol, ARow: Integer; ARect: TRect;
       AState: TGridDrawState);
     procedure OptionsChanged(Sender: TObject);
+    procedure BordersChanged(Sender: TObject);
   private
     FScheme: TDSColors;
     FFileName, FPreviewFile: string;
@@ -48,11 +56,13 @@ type
     FPreview: TProcessUTF8;
     procedure ShowScheme;
     function CommitHex: Boolean;
-    procedure UpdatePaletteColor(Index: Integer; AColor: TColor);
+    procedure SetHexText(const Value: string);
+    procedure UpdatePaletteColor(Index: Integer; AColor: TColor; UpdateEdit: Boolean = True);
     procedure SetModified(Value: Boolean);
     function CanReplace: Boolean;
     function Save(Cloning: Boolean): Boolean;
     procedure ClosePreview;
+    procedure SchedulePreviewUpdate;
   public
     procedure OpenTheme(const FileName: string);
   end;
@@ -131,21 +141,24 @@ begin
       BoldCheck.Checked := BoldCheckBoxMark;
       BoldCheck.Enabled := not CustomDrawCheckBoxRadioButtons;
       TreeSelectionCheck.Checked := TreeViewDisableHideSelection;
-      ControlBorderList.ItemIndex := Ord(ControlBorderStyle);
+      if ControlBorderStyle = cbrsOriginal then
+        ControlBorderList.ItemIndex := Ord(cbrsDefault)
+      else
+        ControlBorderList.ItemIndex := Ord(ControlBorderStyle);
       PopupBorderList.ItemIndex := Ord(PopupMenuBorderStyle);
       TabSurfaceList.ItemIndex := Ord(TabSurfaceStyle);
-      TabSurfaceList.Enabled := ControlBorderStyle in [cbrsPalette, cbrsNone];
       LegacyBordersCheck.Checked := BorderStyleOverride;
-      LegacyBordersCheck.Enabled := ControlBorderStyle = cbrsDefault;
       if TreeViewExpandSignOverride then
         ExpandSignList.ItemIndex := Ord(TreeViewExpandSignValue) + 1
       else
         ExpandSignList.ItemIndex := 0;
     end;
+    BorderSettings.Styles := FScheme.DrawControl.ControlBorders;
   finally
     FUpdating := False;
   end;
   ColorsGrid.Invalidate;
+  SchedulePreviewUpdate;
 end;
 
 procedure TThemeDesignerForm.SetModified(Value: Boolean);
@@ -172,15 +185,13 @@ end;
 procedure TThemeDesignerForm.NewClick(Sender: TObject);
 begin
   if not CanReplace then Exit;
-  case PresetList.ItemIndex of
-    1: FScheme := DefaultWhite;
-    2:
-      begin
-        LoadLResources;
-        FScheme := GetScheme('CustomDark');
-      end;
-    else FScheme := DefaultDark;
-  end;
+  if PresetList.ItemIndex = 1 then
+  begin
+    LoadLResources;
+    FScheme := GetScheme('CustomDark');
+  end
+  else
+    FScheme := DefaultDark;
   FFileName := '';
   ShowScheme;
   SetModified(False);
@@ -265,6 +276,7 @@ end;
 
 procedure TThemeDesignerForm.ClosePreview;
 begin
+  PreviewUpdateTimer.Enabled := False;
   if Assigned(FPreview) then
   begin
     if FPreview.Running then
@@ -281,11 +293,39 @@ begin
   end;
 end;
 
+procedure TThemeDesignerForm.SchedulePreviewUpdate;
+begin
+  if not Assigned(FPreview) then Exit;
+  PreviewUpdateTimer.Enabled := False;
+  PreviewUpdateTimer.Enabled := True;
+end;
+
+procedure TThemeDesignerForm.PreviewUpdate(Sender: TObject);
+begin
+  PreviewUpdateTimer.Enabled := False;
+  if not Assigned(FPreview) then Exit;
+  if not FPreview.Running then
+  begin
+    ClosePreview;
+    Exit;
+  end;
+  try
+    SaveTheme(FPreviewFile, FScheme);
+  except
+    on E: Exception do MessageDlg(E.Message, mtError, [mbOK], 0);
+  end;
+end;
+
 procedure TThemeDesignerForm.PreviewClick(Sender: TObject);
 var
   Id: TGUID;
 begin
   if not CommitHex then Exit;
+  if Assigned(FPreview) and FPreview.Running then
+  begin
+    PreviewUpdate(Sender);
+    Exit;
+  end;
   ClosePreview;
   try
     if CreateGUID(Id) <> 0 then
@@ -307,16 +347,34 @@ begin
   end;
 end;
 
-procedure TThemeDesignerForm.UpdatePaletteColor(Index: Integer; AColor: TColor);
+procedure TThemeDesignerForm.SetHexText(const Value: string);
+var
+  WasUpdating: Boolean;
+begin
+  WasUpdating := FUpdating;
+  FUpdating := True;
+  try
+    HexEdit.Text := Value;
+  finally
+    FUpdating := WasUpdating;
+  end;
+end;
+
+procedure TThemeDesignerForm.UpdatePaletteColor(Index: Integer; AColor: TColor;
+  UpdateEdit: Boolean);
+var
+  Value: string;
 begin
   if FScheme.SysColor[Index] <> AColor then
   begin
     FScheme.SysColor[Index] := AColor;
     SetModified(True);
+    SchedulePreviewUpdate;
+    ColorsGrid.Invalidate;
   end;
-  HexEdit.Text := ColorHex(AColor);
-  ColorsGrid.Cells[2, Index + 1] := HexEdit.Text;
-  ColorsGrid.Invalidate;
+  Value := ColorHex(AColor);
+  if UpdateEdit then SetHexText(Value);
+  ColorsGrid.Cells[2, Index + 1] := Value;
 end;
 
 procedure TThemeDesignerForm.PickClick(Sender: TObject);
@@ -335,7 +393,7 @@ begin
     UpdatePaletteColor(ColorsGrid.Row - 1, Value)
   else
   begin
-    HexEdit.Text := ColorHex(FScheme.SysColor[ColorsGrid.Row - 1]);
+    SetHexText(ColorHex(FScheme.SysColor[ColorsGrid.Row - 1]));
     MessageDlg('Enter a color as six hexadecimal digits, such as #3080CC.',
       mtError, [mbOK], 0);
   end;
@@ -346,12 +404,21 @@ begin
   if not FUpdating then CommitHex;
 end;
 
+procedure TThemeDesignerForm.HexChanged(Sender: TObject);
+var
+  Value: TColor;
+begin
+  if not FUpdating and not (csLoading in ComponentState) and
+     (ColorsGrid.Row > 0) and TryHexColor(HexEdit.Text, Value) then
+    UpdatePaletteColor(ColorsGrid.Row - 1, Value, False);
+end;
+
 procedure TThemeDesignerForm.ColorsGridSelectCell(Sender: TObject; ACol, ARow: Integer;
   var CanSelect: Boolean);
 begin
   CanSelect := ARow > 0;
   if CanSelect and not FUpdating then
-    HexEdit.Text := ColorHex(FScheme.SysColor[ARow - 1]);
+    SetHexText(ColorHex(FScheme.SysColor[ARow - 1]));
 end;
 
 procedure TThemeDesignerForm.ColorsGridDblClick(Sender: TObject);
@@ -387,14 +454,21 @@ begin
     ControlBorderStyle := TDarkControlBorderStyle(ControlBorderList.ItemIndex);
     PopupMenuBorderStyle := TPopupMenuBorderStyle(PopupBorderList.ItemIndex);
     TabSurfaceStyle := TTabSurfaceStyle(TabSurfaceList.ItemIndex);
-    TabSurfaceList.Enabled := ControlBorderStyle in [cbrsPalette, cbrsNone];
     BorderStyleOverride := LegacyBordersCheck.Checked;
-    LegacyBordersCheck.Enabled := ControlBorderStyle = cbrsDefault;
     TreeViewExpandSignOverride := ExpandSignList.ItemIndex > 0;
     if TreeViewExpandSignOverride then
       TreeViewExpandSignValue := TTreeViewExpandSignType(ExpandSignList.ItemIndex - 1);
   end;
   SetModified(True);
+  SchedulePreviewUpdate;
+end;
+
+procedure TThemeDesignerForm.BordersChanged(Sender: TObject);
+begin
+  if FUpdating or (csLoading in ComponentState) then Exit;
+  FScheme.DrawControl.ControlBorders := BorderSettings.Styles;
+  SetModified(True);
+  SchedulePreviewUpdate;
 end;
 
 end.

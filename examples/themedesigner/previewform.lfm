@@ -250,6 +250,32 @@ object ThemePreviewForm: TThemePreviewForm
         TabOrder = 3
       end
     end
+    object ContainersTab: TTabSheet
+      Caption = 'Containers'
+      object SampleScrollBox: TScrollBox
+        Left = 12
+        Height = 105
+        Top = 12
+        Width = 235
+        BorderStyle = bsSingle
+        TabOrder = 0
+        object ScrollBoxLabel: TLabel
+          Left = 8
+          Top = 8
+          Caption = 'Scroll box'
+        end
+      end
+      object SamplePanel: TPanel
+        Left = 259
+        Height = 105
+        Top = 12
+        Width = 235
+        BevelOuter = bvNone
+        BorderStyle = bsSingle
+        Caption = 'Panel'
+        TabOrder = 1
+      end
+    end
   end
   object MenuBar: TMainMenu
 
@@ -281,5 +307,10 @@ object ThemePreviewForm: TThemePreviewForm
       Caption = 'Unavailable'
       Enabled = False
     end
+  end
+  object ThemeWatchTimer: TTimer
+    Enabled = False
+    Interval = 120
+    OnTimer = RefreshTheme
   end
 end

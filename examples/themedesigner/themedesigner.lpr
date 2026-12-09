@@ -10,13 +10,16 @@ uses
 
 var
   Scheme: TDSColors;
+  PreviewFile, Source: string;
 
 begin
   Application.Scaled := True;
   if (ParamCount = 2) and (ParamStr(1) = '--preview') then
   begin
     try
-      Scheme := LoadTheme(ParamStrUTF8(2));
+      PreviewFile := ParamStrUTF8(2);
+      Source := ReadThemeSource(PreviewFile);
+      Scheme := ParseTheme(PreviewFile, Source);
     except
       on E: Exception do
       begin
@@ -28,6 +31,7 @@ begin
     ApplyMetaDarkStyle(Scheme, pamForceDark);
     Application.Initialize;
     Application.CreateForm(TThemePreviewForm, ThemePreviewForm);
+    ThemePreviewForm.WatchTheme(PreviewFile, Source, Scheme);
   end
   else
   begin

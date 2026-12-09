@@ -1,0 +1,66 @@
+object ColorsDialog: TColorsDialog
+  Left = 320
+  Height = 470
+  Top = 184
+  Width = 470
+  Caption = 'Palette colors'
+  ClientHeight = 470
+  ClientWidth = 470
+  Constraints.MinHeight = 280
+  Constraints.MinWidth = 420
+  Position = poMainFormCenter
+  object Palette: TStringGrid
+    Align = alClient
+    BorderSpacing.Around = 8
+    ColCount = 4
+    ColWidths = (
+      172
+      64
+      76
+      72
+    )
+    DefaultRowHeight = 23
+    FixedCols = 0
+    Options = [goFixedVertLine, goFixedHorzLine, goColSizing, goRowSelect, goThumbTracking]
+    RowCount = 2
+    OnDblClick = EditColor
+    OnDrawCell = DrawColor
+    OnSelectCell = SelectColor
+    TabOrder = 0
+  end
+  object Actions: TPanel
+    Align = alBottom
+    Height = 34
+    Top = 394
+    BevelOuter = bvNone
+    TabOrder = 1
+    object EditButton: TButton
+      Left = 8
+      Height = 25
+      Top = 3
+      Width = 104
+      Caption = 'Choose color...'
+      OnClick = EditColor
+      TabOrder = 0
+    end
+    object ResetButton: TButton
+      Left = 120
+      Height = 25
+      Top = 3
+      Width = 118
+      Caption = 'Use scheme color'
+      Enabled = False
+      OnClick = ResetColor
+      TabOrder = 1
+    end
+  end
+  object Buttons: TButtonPanel
+    Align = alBottom
+    BorderSpacing.Around = 8
+    Top = 436
+    ShowButtons = [pbOK, pbCancel]
+    TabOrder = 2
+  end
+  object ColorDialog: TColorDialog
+  end
+end

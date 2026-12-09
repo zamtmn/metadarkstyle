@@ -45,6 +45,7 @@ begin
   begin
     ApplyStyleOverrides(Scheme, ButtonIndicatorStyle, CheckMark, ControlBorderStyle,
       PopupMenuBorderSetting, TabSurfaceStyle);
+    ApplyControlBorderOverrides(Scheme, ControlBorders);
     ApplyMetaDarkStyle(Scheme, PreferredAppMode, AlwaysUseNative, LightFormDesigner);
   end;
  {$ENDIF}

@@ -30,6 +30,7 @@ object MainForm: TMainForm
       'Native'
       'Palette'
       'None'
+      'Original'
     )
     Style = csDropDownList
     TabOrder = 0

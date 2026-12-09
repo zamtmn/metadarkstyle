@@ -1,0 +1,29 @@
+object ControlBordersDialog: TControlBordersDialog
+  Left = 320
+  Height = 424
+  Top = 184
+  Width = 450
+  Caption = 'Control borders'
+  ClientHeight = 424
+  ClientWidth = 450
+  Constraints.MinHeight = 260
+  Constraints.MinWidth = 330
+  Position = poMainFormCenter
+  object BorderScroll: TScrollBox
+    Align = alClient
+    AutoScroll = True
+    BorderStyle = bsNone
+    BorderSpacing.Top = 8
+    TabOrder = 0
+    inline BorderSettings: TControlBordersFrame
+      Align = alTop
+      TabOrder = 0
+    end
+  end
+  object Buttons: TButtonPanel
+    Align = alBottom
+    BorderSpacing.Around = 8
+    ShowButtons = [pbOK, pbCancel]
+    TabOrder = 1
+  end
+end

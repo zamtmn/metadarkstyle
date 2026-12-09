@@ -31,6 +31,8 @@ const
     'Menu bar', 'Form background');
 
 function LoadTheme(const FileName: string): TDSColors;
+function ReadThemeSource(const FileName: string): string;
+function ParseTheme(const FileName, Source: string): TDSColors;
 procedure SaveTheme(const FileName: string; const Scheme: TDSColors; ReplaceExisting: Boolean = True);
 function ColorHex(Color: TColor): string;
 function TryHexColor(const Value: string; out Color: TColor): Boolean;
@@ -41,27 +43,47 @@ uses
   Classes, SysUtils, TypInfo, Windows, LazFileUtils, LazUTF8, uDarkStyleSchemesLoader;
 
 function LoadTheme(const FileName: string): TDSColors;
+begin
+  Result := ParseTheme(FileName, ReadThemeSource(FileName));
+end;
+
+function ReadThemeSource(const FileName: string): string;
 var
   FileHandle: THandle;
   Stream: THandleStream;
 begin
-  FileHandle := FileOpenUTF8(FileName, fmOpenRead or fmShareDenyWrite);
-  if FileHandle = THandle(-1) then
+  FileHandle := CreateFileW(PWideChar(UTF8ToUTF16(FileName)), GENERIC_READ,
+    FILE_SHARE_READ or FILE_SHARE_DELETE, nil, OPEN_EXISTING,
+    FILE_ATTRIBUTE_NORMAL, 0);
+  if FileHandle = INVALID_HANDLE_VALUE then
     raise EFOpenError.CreateFmt('Could not open "%s".', [FileName]);
-  Stream := THandleStream.Create(FileHandle);
   try
-    if not ParseColors(ExtractFileName(FileName), Stream, Result) then
-      raise EConvertError.CreateFmt('Could not read the theme in "%s".', [FileName]);
+    Stream := THandleStream.Create(FileHandle);
+    try
+      Result := '';
+      SetLength(Result, Stream.Size);
+      if Result <> '' then Stream.ReadBuffer(Result[1], Length(Result));
+    finally
+      Stream.Free;
+    end;
   finally
-    Stream.Free;
-    FileClose(FileHandle);
+    CloseHandle(FileHandle);
   end;
+end;
+
+function ParseTheme(const FileName, Source: string): TDSColors;
+var
+  Error: string;
+begin
+  if not ParseColors(ExtractFileName(FileName), Source, Result, Error) then
+    raise EConvertError.CreateFmt('Could not read "%s".%s%s', [FileName, LineEnding, Error]);
 end;
 
 procedure SaveTheme(const FileName: string; const Scheme: TDSColors; ReplaceExisting: Boolean);
 var
   Lines: TStringList;
   Index: Integer;
+  Kind: TControlBorderKind;
   Color: TColor;
   TempName, Directory, Destination: UnicodeString;
   Buffer: array[0..MAX_PATH] of WideChar;
@@ -100,6 +122,11 @@ begin
       AddFlag('BorderStyleOverride', BorderStyleOverride);
       Lines.Add('  ControlBorderStyle := ' +
         GetEnumName(TypeInfo(TDarkControlBorderStyle), Ord(ControlBorderStyle)) + ';');
+      for Kind := Low(Kind) to High(Kind) do
+        if ControlBorders[Kind] <> cbrsDefault then
+          Lines.Add(Format('  ControlBorders[%s] := %s;',
+            [GetEnumName(TypeInfo(TControlBorderKind), Ord(Kind)),
+             GetEnumName(TypeInfo(TDarkControlBorderStyle), Ord(ControlBorders[Kind]))]));
       Lines.Add('  PopupMenuBorderStyle := ' +
         GetEnumName(TypeInfo(TPopupMenuBorderStyle), Ord(PopupMenuBorderStyle)) + ';');
       if TabSurfaceStyle <> tssDefault then

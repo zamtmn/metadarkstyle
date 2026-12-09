@@ -13,7 +13,10 @@ uses
 type
   TSysColors=array[0..COLOR_ENDCOLORS] of TColor;
   TPopupMenuBorderStyle=(pmbsPalette,pmbsNative,pmbsNone);
-  TDarkControlBorderStyle=(cbrsDefault,cbrsNative,cbrsPalette,cbrsNone);
+  TDarkControlBorderStyle=(cbrsDefault,cbrsNative,cbrsPalette,cbrsNone,cbrsOriginal);
+  TControlBorderKind=(cbkEdit,cbkSpinEdit,cbkMemo,cbkComboBox,cbkComboList,cbkListBox,
+    cbkListView,cbkTreeView,cbkScrollBox,cbkGrid,cbkGroupBox,cbkTabs,cbkOther);
+  TControlBorderStyles=array[TControlBorderKind] of TDarkControlBorderStyle;
   TTabSurfaceStyle=(tssDefault,tssLighter,tssDarker,tssNoFill);
   TPopupMenuBorderSetting=(pmbScheme,pmbNative,pmbPalette,pmbNone);
   TButtonIndicatorStyle=(bisScheme,bisWindows,bisMetaDarkStyle);
@@ -31,6 +34,7 @@ type
     BoldCheckBoxMark:Boolean;
     PopupMenuBorderStyle:TPopupMenuBorderStyle;
     ControlBorderStyle:TDarkControlBorderStyle;
+    ControlBorders:TControlBorderStyles;
     TabSurfaceStyle:TTabSurfaceStyle;
   end;
 
@@ -48,6 +52,8 @@ type
     pamForceLight
   );
 
+function ControlBorderFor(const Settings: TDrawControl; Kind: TControlBorderKind): TDarkControlBorderStyle;
+procedure ApplyControlBorderOverrides(var Scheme: TDSColors; const Styles: TControlBorderStyles);
 procedure ApplyStyleOverrides(var Scheme: TDSColors; IndicatorStyle: TButtonIndicatorStyle;
   CheckMark: TMetaDarkStyleCheckMark; ControlBorder: TDarkControlBorderStyle;
   PopupBorder: TPopupMenuBorderSetting; TabSurface: TTabSurfaceStyle = tssDefault);
@@ -57,6 +63,21 @@ var
   IsDarkModeEnabled: Boolean = False;
 
 implementation
+
+function ControlBorderFor(const Settings: TDrawControl; Kind: TControlBorderKind): TDarkControlBorderStyle;
+begin
+  Result:=Settings.ControlBorders[Kind];
+  if Result=cbrsDefault then Result:=Settings.ControlBorderStyle;
+  if Result=cbrsOriginal then Result:=cbrsDefault;
+end;
+
+procedure ApplyControlBorderOverrides(var Scheme: TDSColors; const Styles: TControlBorderStyles);
+var
+  Kind: TControlBorderKind;
+begin
+  for Kind:=Low(Kind) to High(Kind) do
+    if Styles[Kind]<>cbrsDefault then Scheme.DrawControl.ControlBorders[Kind]:=Styles[Kind];
+end;
 
 procedure ApplyStyleOverrides(var Scheme: TDSColors; IndicatorStyle: TButtonIndicatorStyle;
   CheckMark: TMetaDarkStyleCheckMark; ControlBorder: TDarkControlBorderStyle;

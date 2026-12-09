@@ -39,8 +39,6 @@ begin
 
   //uMetaDarkStyle.ApplyMetaDarkStyle(GetScheme('Dark'));      //system dark, provided by metadarkstyle pkg
                                                                //or direct use DefaultDark variable (ApplyMetaDarkStyle(DefaultDark);)
-  //uMetaDarkStyle.ApplyMetaDarkStyle(GetScheme('White'));     //white, provided by metadarkstyle pkg
-                                                               //or direct use DefaultWhite variable (ApplyMetaDarkStyle(DefaultWhite);)
   //uMetaDarkStyle.ApplyMetaDarkStyle(GetScheme('CustomDark'));//custom dark, provided by metadarkstyle in uDarkStyleSchemesAdditional
   uMetaDarkStyle.ApplyMetaDarkStyle(GetScheme('test'));      //from test.lrs resource
   //uMetaDarkStyle.ApplyMetaDarkStyle(GetScheme('test2'));     //from test2.darkstylecolors script file

@@ -199,4 +199,35 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     Caption = 'Control borders'
     FocusControl = ControlBorderComboBox
   end
+  object TabSurfaceComboBox: TComboBox
+    AnchorSideLeft.Control = TabSurfaceLabel
+    AnchorSideLeft.Side = asrBottom
+    AnchorSideTop.Control = ControlBorderComboBox
+    AnchorSideTop.Side = asrBottom
+    AnchorSideRight.Control = Owner
+    AnchorSideRight.Side = asrBottom
+    Left = 101
+    Height = 33
+    Top = 240
+    Width = 373
+    Anchors = [akTop, akLeft, akRight]
+    BorderSpacing.Top = 6
+    BorderSpacing.Right = 6
+    ItemHeight = 25
+    Style = csDropDownList
+    TabOrder = 6
+  end
+  object TabSurfaceLabel: TLabel
+    AnchorSideLeft.Control = Owner
+    AnchorSideTop.Control = TabSurfaceComboBox
+    AnchorSideTop.Side = asrCenter
+    Left = 6
+    Height = 25
+    Top = 244
+    Width = 89
+    BorderSpacing.Left = 6
+    BorderSpacing.Right = 6
+    Caption = 'Tab surface'
+    FocusControl = TabSurfaceComboBox
+  end
 end

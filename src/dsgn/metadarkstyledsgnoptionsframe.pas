@@ -28,6 +28,8 @@ type
     PopupMenuBorderLabel: TLabel;
     ControlBorderComboBox: TComboBox;
     ControlBorderLabel: TLabel;
+    TabSurfaceComboBox: TComboBox;
+    TabSurfaceLabel: TLabel;
     Label1: TLabel;
     Label2: TLabel;
     procedure IndicatorStyleChange(Sender: TObject);
@@ -67,6 +69,7 @@ var
   CheckMark:TMetaDarkStyleCheckMark;
   PopupBorder:TPopupMenuBorderSetting;
   Border:TDarkControlBorderStyle;
+  TabSurface:TTabSurfaceStyle;
   itr:TSchemes.TIterator;
 begin
   PAMComboBox.Items.Clear;
@@ -84,6 +87,9 @@ begin
   ControlBorderComboBox.Items.Clear;
   for Border:=Low(TDarkControlBorderStyle) to High(TDarkControlBorderStyle) do
     ControlBorderComboBox.Items.Add(ControlBorderStyleNames[Border]);
+  TabSurfaceComboBox.Items.Clear;
+  for TabSurface:=Low(TTabSurfaceStyle) to High(TTabSurfaceStyle) do
+    TabSurfaceComboBox.Items.Add(TabSurfaceStyleNames[TabSurface]);
   CSComboBox.Items.Clear;
   CSComboBox.Items.Add('Dark');
   CSComboBox.Items.Add('White');
@@ -115,6 +121,8 @@ begin
     MetaDarkStyleDSGNOpt.PopupMenuBorderSetting:=TPopupMenuBorderSetting(PopupMenuBorderComboBox.ItemIndex);
   if ControlBorderComboBox.ItemIndex >= 0 then
     MetaDarkStyleDSGNOpt.ControlBorderStyle:=TDarkControlBorderStyle(ControlBorderComboBox.ItemIndex);
+  if TabSurfaceComboBox.ItemIndex >= 0 then
+    MetaDarkStyleDSGNOpt.TabSurfaceStyle:=TTabSurfaceStyle(TabSurfaceComboBox.ItemIndex);
   if MetaDarkStyleDSGNOpt.Modified then
     MetaDarkStyleDSGNOpt.SaveSafe;
 end;
@@ -126,6 +134,7 @@ begin
   CheckMarkComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.CheckMark);
   PopupMenuBorderComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.PopupMenuBorderSetting);
   ControlBorderComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.ControlBorderStyle);
+  TabSurfaceComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.TabSurfaceStyle);
   CSComboBox.ItemIndex:=CSComboBox.Items.IndexOf(MetaDarkStyleDSGNOpt.ColorScheme);
   if CSComboBox.ItemIndex < 0 then
     CSComboBox.ItemIndex:=0;

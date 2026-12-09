@@ -23,7 +23,9 @@ object Form1: TForm1
       Height = 48
       Top = 45
       Width = 119
-      Caption = 'Button1'
+      Caption = 'Show dialog'
+      Hint = 'Open a message dialog'
+      ShowHint = True
       OnClick = Button1Click
       TabOrder = 0
     end

@@ -37,6 +37,7 @@ type
           IdBoldCheckBoxMark,
           IdPopupMenuBorderStyle,
           IdControlBorderStyle,
+          IdTabSurfaceStyle,
           IdCOLOR_SCROLLBAR,
           IdCOLOR_BACKGROUND,
           IdCOLOR_ACTIVECAPTION,
@@ -87,6 +88,7 @@ const
   'BOLDCHECKBOXMARK',
   'POPUPMENUBORDERSTYLE',
   'CONTROLBORDERSTYLE',
+  'TABSURFACESTYLE',
   'COLOR_SCROLLBAR',
   'COLOR_BACKGROUND',
   'COLOR_ACTIVECAPTION',
@@ -363,7 +365,8 @@ begin
 end;
 
 
-procedure PrepareAssign(Ass:TPasImplAssign;var DSC:TDSColors);
+procedure PrepareAssign(Ass:TPasImplAssign;var DSC:TDSColors;
+  var LegacyBorder,ExplicitBorder:Boolean);
 var
   lid:TIdent;
   i:integer;
@@ -380,7 +383,10 @@ begin
      IdTreeViewExpandSignValue:DSC.DrawControl.TreeViewExpandSignValue:=GetTreeViewExpandSignValue(Ass.Right);
         IdCustomDrawScrollbars:SetBoolean(DSC.DrawControl.CustomDrawScrollbars,Ass.Right);
        IdCustomDrawPushButtons:SetBoolean(DSC.DrawControl.CustomDrawPushButtons,Ass.Right);
-         IdBorderStyleOverride:SetBoolean(DSC.DrawControl.BorderStyleOverride,Ass.Right);
+         IdBorderStyleOverride:begin
+                         SetBoolean(DSC.DrawControl.BorderStyleOverride,Ass.Right);
+                         LegacyBorder:=True;
+                       end;
          IdCustomDrawComboBoxs:SetBoolean(DSC.DrawControl.CustomDrawComboBoxs,Ass.Right);
          IdCustomDrawTreeViews:SetBoolean(DSC.DrawControl.CustomDrawTreeViews,Ass.Right);
 IdCustomDrawCheckBoxRadioButtons:SetBoolean(DSC.DrawControl.CustomDrawCheckBoxRadioButtons,Ass.Right);
@@ -402,6 +408,16 @@ IdCustomDrawCheckBoxRadioButtons:SetBoolean(DSC.DrawControl.CustomDrawCheckBoxRa
                            raise Exception.CreateFmt('Error in line %d (expected cbrsDefault, cbrsNative, cbrsPalette or cbrsNone)',
                              [Ass.Right.SourceLinenumber]);
                          DSC.DrawControl.ControlBorderStyle:=TDarkControlBorderStyle(i);
+                         ExplicitBorder:=True;
+                       end;
+          IdTabSurfaceStyle:begin
+                         i:=-1;
+                         if Ass.Right.Kind=pekIdent then
+                           i:=GetEnumValue(TypeInfo(TTabSurfaceStyle),TPrimitiveExpr(Ass.Right).Value);
+                         if i<0 then
+                           raise Exception.CreateFmt('Error in line %d (invalid TabSurfaceStyle)',
+                             [Ass.Right.SourceLinenumber]);
+                         DSC.DrawControl.TabSurfaceStyle:=TTabSurfaceStyle(i);
                        end;
 IdTreeViewDisableHideSelection:SetBoolean(DSC.DrawControl.TreeViewDisableHideSelection,Ass.Right);
       else
@@ -421,17 +437,10 @@ IdTreeViewDisableHideSelection:SetBoolean(DSC.DrawControl.TreeViewDisableHideSel
     raise Exception.Create(format('Error in line %d (wrong left side)',[Ass.SourceLinenumber]));
 end;
 
-procedure PrepareElement(pie:TPasImplElement;var DSC:TDSColors);
-begin
-  if pie is TPasImplAssign then
-    PrepareAssign(pie as TPasImplAssign,DSC)
-  else
-    raise Exception.Create(format('Error in line %d (only := alowed)',[pie.SourceLinenumber]));
-end;
-
 function PrepareModule(m:TPasProgram):TDSColors;
 var
   pie:TPasImplElement;
+  LegacyBorder,ExplicitBorder:Boolean;
 begin
   if not(m is TPasProgram) then
     raise Exception.Create('Program is expected');
@@ -440,9 +449,17 @@ begin
   if ((m as TPasProgram).InputFile<>'')or((m as TPasProgram).OutPutFile<>'') then
     raise Exception.Create('No input/output file needed');
 
+  Result:=DefaultDark;
   Result.DrawControl.CustomDrawCheckBoxRadioButtons:=True;
+  LegacyBorder:=False;
+  ExplicitBorder:=False;
   for pointer(pie) in (m as TPasProgram).InitializationSection.Elements do
-   PrepareElement(pie,Result);
+    if pie is TPasImplAssign then
+      PrepareAssign(TPasImplAssign(pie),Result,LegacyBorder,ExplicitBorder)
+    else
+      raise Exception.CreateFmt('Error in line %d (only := allowed)',[pie.SourceLinenumber]);
+  if LegacyBorder and not ExplicitBorder then
+    Result.DrawControl.ControlBorderStyle:=cbrsDefault;
 end;
 
 function ScanModule(modulename:string;module:TStream;out DSC:TDSColors):Boolean;

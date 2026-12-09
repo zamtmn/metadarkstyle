@@ -30,6 +30,7 @@ type
     FButtonIndicatorStyle: TButtonIndicatorStyle;
     FCheckMark: TMetaDarkStyleCheckMark;
     FControlBorderStyle: TDarkControlBorderStyle;
+    FTabSurfaceStyle: TTabSurfaceStyle;
     FPopupMenuBorderStyle: TPopupMenuBorderSetting;
   protected
     procedure Loaded; override;
@@ -46,6 +47,8 @@ type
     property CheckMark: TMetaDarkStyleCheckMark read FCheckMark write FCheckMark default mcmScheme;
     property ControlBorderStyle: TDarkControlBorderStyle read FControlBorderStyle
       write FControlBorderStyle default cbrsDefault;
+    property TabSurfaceStyle: TTabSurfaceStyle read FTabSurfaceStyle
+      write FTabSurfaceStyle default tssDefault;
     property PopupMenuBorderStyle: TPopupMenuBorderSetting read FPopupMenuBorderStyle
       write FPopupMenuBorderStyle default pmbScheme;
   end;
@@ -107,7 +110,7 @@ begin
   end;
 
   ApplyStyleOverrides(Scheme, ButtonIndicatorStyle, CheckMark, ControlBorderStyle,
-    PopupMenuBorderStyle);
+    PopupMenuBorderStyle, TabSurfaceStyle);
   ApplyMetaDarkStyle(Scheme, AppMode);
 {$ENDIF}
 end;

@@ -1,52 +1,59 @@
 # MetaDarkStyle
 
 ## What is this?
+
 MetaDarkStyle adds dark theme to LCL/QT apps under Windows 10 or later.
 
 ## Packages
+
 - `metadarkstyle.lpk` is the base package and contains the basic logic to apply the dark theme.
 - `metadarkstyledsgn226.lpk` is for adding dark theme to Lazarus IDE 2.2.6
 - `metadarkstyledsgn.lpk` is for adding dark theme to Lazarus IDE trunk (i.e latest version)
 
 <details>
-  <summary>Screenshots/Preview</summary>
-  <img src="https://github.com/zamtmn/metadarkstyle/blob/main/docs/2.png" />
-  <img src="https://github.com/zamtmn/metadarkstyle/blob/main/docs/1.png" />
+<summary>Screenshots</summary>
+
+![MetaDarkStyle preview](docs/2.png)
+
+![MetaDarkStyle preview](docs/1.png)
+
 </details>
 
 ## System requirements
+
 - Windows 10 1809 or later
 - FPC 3.2.2 or trunk
 - Lazarus 2.2.6 or trunk
 
 ## Installation/Updating from older versions
-0) To use this package, you will need Lazarus 2.2.6 or trunk on Windows 10
-1) If you have the old version of `metadarkstyledsgn` on Lazarus 2.2.6 - uninstall it before you update the package
-2) Open `metadarkstyle.lpk` as a package, compile it, and install it
-3) If you're using Lazarus 2.2.6, compile and install `metadarkstyledsgn226.lpk`. If you're using Lazarus from trunk, compile and install `metadarkstyledsgn.lpk` instead
-5) Restart the IDE and you should be seeing your IDE in dark mode
-6) For further configuration, go to **Tools > Options > Enviornment > Dark Style**
 
-### Checkboxes and radio buttons
+1. To use this package, you will need Lazarus 2.2.6 or trunk on Windows 10
+2. If you have the old version of `metadarkstyledsgn` on Lazarus 2.2.6 - uninstall it before you update the package
+3. Open `metadarkstyle.lpk` as a package, compile it, and install it
+4. If you're using Lazarus 2.2.6, compile and install `metadarkstyledsgn226.lpk`. If you're using Lazarus from trunk, compile and install `metadarkstyledsgn.lpk` instead
+5. Restart the IDE and you should be seeing your IDE in dark mode
+6. Go to **Tools > Options > Environment > Dark Style** to configure the IDE. Restart Lazarus to apply changes.
 
-The built-in **Dark** scheme uses native Windows checkboxes and radio buttons. Custom schemes use MetaDarkStyle controls by default.
+## Use in an application
 
-In Lazarus, go to **Tools > Options > Environment > Dark Style**. Enable **Bold checkbox check marks** for a heavier mark on Windows-style checkboxes. Restart Lazarus to apply the change.
+Install `metadarkstyle.lpk` and add `TMetaDarkStyle` from the MetaDarkStyle palette to a data module. In Project Options > Forms, auto-create that module before the main form.
 
-In a `.darkstylecolors` file, add these settings after `Scheme`:
+Set `AppMode` and `ColorScheme` in the Object Inspector. The default app mode follows Windows at startup. For a custom palette, set `SchemeFile` to a `.darkstylecolors` file. Relative paths start at the executable's directory.
 
-- `CustomDrawCheckBoxRadioButtons := false;` uses Windows controls.
-- `BoldCheckBoxMark := true;` enables bold check marks on Windows-style checkboxes.
+You can also create the component in Pascal, set its properties, and call `Apply` before creating your forms.
 
-Applications can set the same options through `DrawControl`.
+### Win32 options
 
-### Lazarus component
+The Dark scheme uses Windows checkboxes and radio buttons. Set `CheckMark` to `mcmBold` for a heavier Windows check mark.
 
-Install `metadarkstyle.lpk` and add **TMetaDarkStyle** from the **MetaDarkStyle** component palette to the application's first auto-created data module. Put that data module before the main form in **Project Options > Forms**.
+`ControlBorderStyle` and `PopupMenuBorderStyle` can inherit the scheme or use Native, Palette, or None. Palette is the built-in default. See the [control border](examples/controlborders) and [popup menu](examples/popupmenuborders) examples.
 
-Set the app mode, color scheme, checkbox appearance, and border styles in the Object Inspector. To load a `.darkstylecolors` file, set **SchemeFile**. Relative paths start at the application executable's directory. The component applies its settings at startup.
+`TabSurfaceStyle` applies to visible tab strips in Palette and None modes. The built-in schemes default to **Original (no fill)**, with a lighter selected tab and the base page color. **Light fill** matches the page to the selected tab. **Dark fill** matches the selected tab to the page.
+
+Qt uses the scheme colors with its own borders and indicators.
 
 ## License
+
 GNU Lesser General Public License as published by the Free Software Foundation either version 2.1
 of the License, or (at your option) any later version with the following modification:
 

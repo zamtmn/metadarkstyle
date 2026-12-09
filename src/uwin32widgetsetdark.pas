@@ -238,6 +238,7 @@ var
                                     dwTextFlags, dwTextFlags2: DWORD; const pRect: TRect): HRESULT; stdcall = nil;
   TrampolineDrawThemeBackground: function(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: Pointer): HRESULT; stdcall =  nil;
   NativeDrawEdge: function(DC: HDC; var Bounds: TRect; Edge, Flags: UINT): BOOL; stdcall;
+  NativeDrawFrameControl: function(DC: HDC; Bounds: PRect; FrameType, Flags: UINT): BOOL; stdcall;
   NativeGetSysColor: function(Index: Integer): DWORD; stdcall;
   NativeGetSysColorBrush: function(Index: Integer): HBRUSH; stdcall;
   NativeSelectObject: function(DC: HDC; Obj: HGDIOBJ): HGDIOBJ; stdcall;
@@ -2943,6 +2944,51 @@ begin
   end;
 end;
 
+function DrawFrameControlDark(DC: HDC; Bounds: PRect; FrameType, Flags: UINT): BOOL; stdcall;
+const
+  StateFlags = DFCS_INACTIVE or DFCS_PUSHED or DFCS_CHECKED or DFCS_HOT;
+var
+  Kind: UINT;
+  Part, State, SavedDC: Integer;
+begin
+  if (FrameType <> DFC_BUTTON) or (Bounds = nil) or PaintingLightDesigner then
+    Exit(NativeDrawFrameControl(DC, Bounds, FrameType, Flags));
+
+  Kind:= Flags and not UINT(StateFlags);
+  case Kind of
+    DFCS_BUTTONRADIO: Part:= BP_RADIOBUTTON;
+    DFCS_BUTTONCHECK, DFCS_BUTTON3STATE: Part:= BP_CHECKBOX;
+  else
+    Exit(NativeDrawFrameControl(DC, Bounds, FrameType, Flags));
+  end;
+  if IsLightDesignerWindow(WindowFromDC(DC)) then
+    Exit(NativeDrawFrameControl(DC, Bounds, FrameType, Flags));
+
+  if Flags and DFCS_INACTIVE <> 0 then
+    State:= CBS_UNCHECKEDDISABLED
+  else if Flags and DFCS_PUSHED <> 0 then
+    State:= CBS_UNCHECKEDPRESSED
+  else if Flags and DFCS_HOT <> 0 then
+    State:= CBS_UNCHECKEDHOT
+  else
+    State:= CBS_UNCHECKEDNORMAL;
+
+  if Flags and DFCS_CHECKED <> 0 then
+    if Kind = DFCS_BUTTON3STATE then
+      Inc(State, CBS_MIXEDNORMAL - CBS_UNCHECKEDNORMAL)
+    else
+      Inc(State, CBS_CHECKEDNORMAL - CBS_UNCHECKEDNORMAL);
+
+  SavedDC:= SaveDC(DC);
+  if SavedDC = 0 then Exit(NativeDrawFrameControl(DC, Bounds, FrameType, Flags));
+  try
+    DrawButton(0, DC, Part, State, Bounds^, nil);
+    Result:= True;
+  finally
+    RestoreDC(DC, SavedDC);
+  end;
+end;
+
 procedure DrawComboBoxBackground(DC: HDC; Part, State: Integer; const Bounds: TRect; ClipRect: PRect);
 var
   FillColor, BorderColor, SavedDC: Integer;
@@ -3512,7 +3558,7 @@ var
   pLibrary, pFunction: PPointer;
   pImpDesc: PIMAGE_DELAYLOAD_DESCRIPTOR;
 
-  procedure HookBrushDrawing(NativeProc, ImportProc, PaintProc: Pointer);
+  procedure HookPaintImport(NativeProc, ImportProc, PaintProc: Pointer);
   var
     Entry: PPointer;
   begin
@@ -3559,17 +3605,19 @@ begin
   Pointer(TrampolineDrawThemeBackground):= GetProcAddress(hUxTheme, 'DrawThemeBackground');
   hModule:= GetModuleHandle(user32);
   Pointer(NativeDrawEdge):= GetProcAddress(hModule, 'DrawEdge');
+  Pointer(NativeDrawFrameControl):= GetProcAddress(hModule, 'DrawFrameControl');
   Pointer(NativeGetSysColor):= GetProcAddress(hModule, 'GetSysColor');
   Pointer(NativeGetSysColorBrush):= GetProcAddress(hModule, 'GetSysColorBrush');
 
   // Override several system functions
   pLibrary:= FindImportLibrary(MainInstance, user32);
+  HookPaintImport(Pointer(NativeDrawFrameControl), @Windows.DrawFrameControl, @DrawFrameControlDark);
   if LightFormDesigner then
   begin
     Pointer(NativeFillRect):= GetProcAddress(hModule, 'FillRect');
     Pointer(NativeFrameRect):= GetProcAddress(hModule, 'FrameRect');
-    HookBrushDrawing(Pointer(NativeFillRect), @Windows.FillRect, @FillRectForPaint);
-    HookBrushDrawing(Pointer(NativeFrameRect), @Windows.FrameRect, @FrameRectForPaint);
+    HookPaintImport(Pointer(NativeFillRect), @Windows.FillRect, @FillRectForPaint);
+    HookPaintImport(Pointer(NativeFrameRect), @Windows.FrameRect, @FrameRectForPaint);
   end;
   if Assigned(pLibrary) then
   begin
@@ -3629,7 +3677,7 @@ begin
   if LightFormDesigner then
   begin
     Pointer(NativeSelectObject):= GetProcAddress(GetModuleHandle(gdi32), 'SelectObject');
-    HookBrushDrawing(Pointer(NativeSelectObject), @Windows.SelectObject, @SelectObjectForPaint);
+    HookPaintImport(Pointer(NativeSelectObject), @Windows.SelectObject, @SelectObjectForPaint);
   end;
   if Assigned(pLibrary) then
   begin

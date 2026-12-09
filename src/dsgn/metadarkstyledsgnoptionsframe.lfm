@@ -152,4 +152,35 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     Caption = 'Popup menu border'
     FocusControl = PopupMenuBorderComboBox
   end
+  object ControlBorderComboBox: TComboBox
+    AnchorSideLeft.Control = ControlBorderLabel
+    AnchorSideLeft.Side = asrBottom
+    AnchorSideTop.Control = PopupMenuBorderComboBox
+    AnchorSideTop.Side = asrBottom
+    AnchorSideRight.Control = Owner
+    AnchorSideRight.Side = asrBottom
+    Left = 136
+    Height = 33
+    Top = 193
+    Width = 338
+    Anchors = [akTop, akLeft, akRight]
+    BorderSpacing.Top = 6
+    BorderSpacing.Right = 6
+    ItemHeight = 25
+    Style = csDropDownList
+    TabOrder = 5
+  end
+  object ControlBorderLabel: TLabel
+    AnchorSideLeft.Control = Owner
+    AnchorSideTop.Control = ControlBorderComboBox
+    AnchorSideTop.Side = asrCenter
+    Left = 6
+    Height = 25
+    Top = 197
+    Width = 124
+    BorderSpacing.Left = 6
+    BorderSpacing.Right = 6
+    Caption = 'Control borders'
+    FocusControl = ControlBorderComboBox
+  end
 end

@@ -9,53 +9,22 @@ procedure Register;
 implementation
 
 uses
-  Classes, SysUtils, Controls, Forms, Dialogs, ButtonPanel, PropEdits,
-  LazIDEIntf, ProjectIntf, LazFileUtils, uControlBordersFrame, uDarkStyleParams,
-  uDarkStyleSchemesLoader, uMetaDarkStyleComponent, MetaDarkStyleColorsDialog;
+  SysUtils, Types, Graphics, PropEdits, GraphPropEdits, LazIDEIntf, ProjectIntf,
+  LazFileUtils, uDarkStyleParams, uMetaDarkStyleComponent;
 
 type
-  TControlBordersDialog = class(TForm)
-    BorderScroll: TScrollBox;
-    BorderSettings: TControlBordersFrame;
-    Buttons: TButtonPanel;
-  end;
-
-  TControlBordersPropertyEditor = class(TClassPropertyEditor)
+  TPaletteColorPropertyEditor = class(TColorPropertyEditor)
   public
-    function GetAttributes: TPropertyAttributes; override;
-    function GetVisualValue: string; override;
-    procedure Edit; override;
+    procedure PropDrawValue(ACanvas: TCanvas; const ARect: TRect;
+      AState: TPropEditDrawState); override;
   end;
 
-  TSchemeFilePropertyEditor = class(TFileNamePropertyEditor)
-  public
-    function GetFilter: string; override;
-    function GetInitialDirectory: string; override;
-    function GetDialogOptions: TOpenOptions; override;
-    procedure SetFilename(const Filename: string); override;
-    procedure SetValue(const NewValue: string); override;
-  end;
-
-  TColorsPropertyEditor = class(TClassPropertyEditor)
-  public
-    function GetAttributes: TPropertyAttributes; override;
-    procedure Edit; override;
-  end;
-
-  TNativeStylePropertyEditor = class(TEnumPropertyEditor)
-  private
-    function NativeMode: Boolean;
-  public
-    function GetAttributes: TPropertyAttributes; override;
-    function GetVisualValue: string; override;
-  end;
-
-  TAlwaysUseNativePropertyEditor = class(TBoolPropertyEditor)
-  public
-    procedure SetValue(const NewValue: string); override;
-  end;
-
-{$R *.lfm}
+var
+  CachedPalette: TSysColors;
+  CachedPreset: TMetaDarkStyleScheme;
+  CachedFile: string;
+  CachedFileAge: Int64;
+  PaletteCached: Boolean;
 
 function ExecutableDirectory: string;
 var
@@ -72,166 +41,53 @@ begin
   if Result = '' then Result := ProjectDirectory;
 end;
 
-function TSchemeFilePropertyEditor.GetFilter: string;
-begin
-  Result := 'MetaDarkStyle themes|*.darkstylecolors';
-end;
-
-function TSchemeFilePropertyEditor.GetInitialDirectory: string;
-begin
-  Result := ExecutableDirectory;
-end;
-
-function TSchemeFilePropertyEditor.GetDialogOptions: TOpenOptions;
-begin
-  Result := inherited GetDialogOptions + [ofFileMustExist, ofPathMustExist];
-end;
-
-procedure TSchemeFilePropertyEditor.SetFilename(const Filename: string);
-var
-  Directory: string;
-begin
-  Directory := ExecutableDirectory;
-  if (Directory <> '') and FileIsInPath(Filename, Directory) then
-    SetValue(CreateRelativePath(Filename, Directory))
-  else
-    SetValue(Filename);
-end;
-
-procedure TSchemeFilePropertyEditor.SetValue(const NewValue: string);
-var
-  Filename, TargetDirectory, Error: string;
-  Scheme: TDSColors;
-begin
-  if NewValue <> '' then
-  begin
-    TargetDirectory := ExecutableDirectory;
-    if not FilenameIsAbsolute(NewValue) and (TargetDirectory = '') then
-      raise EConvertError.Create('Open a project to validate a relative theme file path.');
-    Filename := CreateAbsolutePath(NewValue, TargetDirectory);
-    if not ParseColorsFile(Filename, Scheme, Error) then
-      raise EConvertError.CreateFmt('Could not read "%s".%s%s', [Filename, LineEnding, Error]);
-  end;
-  inherited SetValue(NewValue);
-end;
-
-function TColorsPropertyEditor.GetAttributes: TPropertyAttributes;
-begin
-  Result := inherited GetAttributes;
-  if PropCount = 1 then Include(Result, paDialog);
-end;
-
-procedure TColorsPropertyEditor.Edit;
+procedure TPaletteColorPropertyEditor.PropDrawValue(ACanvas: TCanvas;
+  const ARect: TRect; AState: TPropEditDrawState);
 var
   Component: TMetaDarkStyle;
-  Dialog: TColorsDialog;
-  Scheme: TDSColors;
-  Error: string;
+  Directory, Filename, Error: string;
+  Age: Int64;
+  Base: TDSColors;
+  Swatch: TRect;
+  OldColor: TColor;
 begin
-  if PropCount <> 1 then Exit;
-  Component := TMetaDarkStyle(GetComponent(0));
-  Scheme := Component.BaseScheme(Error, ExecutableDirectory);
-  if Error <> '' then
-    MessageDlg(Error + LineEnding + 'Showing the built-in scheme.', mtWarning, [mbOK], 0);
-  Dialog := TColorsDialog.Create(nil);
-  try
-    Dialog.LoadColors(Component.Colors, Scheme.SysColor);
-    if Dialog.ShowModal = mrOK then
-    begin
-      Component.Colors.Assign(Dialog.Colors);
-      Modified;
-    end;
-  finally
-    Dialog.Free;
+  inherited PropDrawValue(ACanvas, ARect, AState);
+  if (PropCount <> 1) or (GetOrdValue <> clDefault) then Exit;
+  Component := TMetaDarkStyleColors(GetComponent(0)).Owner;
+  if Component = nil then Exit;
+
+  Directory := '';
+  Filename := Component.SchemeFile;
+  Age := -1;
+  if Filename <> '' then
+  begin
+    Directory := ExecutableDirectory;
+    Filename := CreateAbsolutePath(Filename, Directory);
+    Age := FileAgeUTF8(Filename);
   end;
-end;
-
-function TNativeStylePropertyEditor.NativeMode: Boolean;
-var
-  Index: Integer;
-begin
-  for Index := 0 to PropCount - 1 do
-    if TMetaDarkStyle(GetComponent(Index)).AlwaysUseNative then Exit(True);
-  Result := False;
-end;
-
-function TNativeStylePropertyEditor.GetAttributes: TPropertyAttributes;
-begin
-  Result := inherited GetAttributes;
-  if NativeMode and (GetName <> 'ControlBorderStyle') then
-    Result := (Result - [paValueList]) + [paReadOnly];
-end;
-
-function TNativeStylePropertyEditor.GetVisualValue: string;
-begin
-  Result := inherited GetVisualValue;
-  if NativeMode then
-    if GetName = 'ControlBorderStyle' then
-      Result := Result + ' (native preferred)'
-    else
-      Result := Result + ' (native mode)';
-end;
-
-procedure TAlwaysUseNativePropertyEditor.SetValue(const NewValue: string);
-begin
-  inherited SetValue(NewValue);
-  if PropertyHook <> nil then PropertyHook.RefreshPropertyValues;
-end;
-
-function TControlBordersPropertyEditor.GetAttributes: TPropertyAttributes;
-begin
-  Result := inherited GetAttributes;
-  if PropCount = 1 then Include(Result, paDialog);
-end;
-
-function TControlBordersPropertyEditor.GetVisualValue: string;
-begin
-  Result := inherited GetVisualValue;
-  if (PropCount = 1) and TMetaDarkStyle(GetComponent(0)).AlwaysUseNative then
-    Result := Result + ' (native preferred)';
-end;
-
-procedure TControlBordersPropertyEditor.Edit;
-var
-  Borders: TMetaDarkStyleControlBorders;
-  Dialog: TControlBordersDialog;
-begin
-  if PropCount <> 1 then Exit;
-  Borders := TMetaDarkStyleControlBorders(GetObjectValue);
-  if Borders = nil then Exit;
-  Dialog := TControlBordersDialog.Create(nil);
-  try
-    Dialog.BorderSettings.Styles := Borders.Styles;
-    if Dialog.ShowModal = mrOK then
-    begin
-      Borders.Styles := Dialog.BorderSettings.Styles;
-      Modified;
-    end;
-  finally
-    Dialog.Free;
+  if not PaletteCached or (CachedPreset <> Component.ColorScheme) or
+     (CachedFile <> Filename) or (CachedFileAge <> Age) then
+  begin
+    Base := Component.BaseScheme(Error, Directory);
+    CachedPalette := Base.SysColor;
+    CachedPreset := Component.ColorScheme;
+    CachedFile := Filename;
+    CachedFileAge := Age;
+    PaletteCached := True;
   end;
+
+  Swatch := Rect(ARect.Left + 2, ARect.Top + 2,
+    ARect.Left + (ARect.Bottom - ARect.Top) - 4, ARect.Bottom - 4);
+  OldColor := ACanvas.Brush.Color;
+  ACanvas.Brush.Color := CachedPalette[GetPropInfo^.Index];
+  ACanvas.FillRect(Swatch);
+  ACanvas.Brush.Color := OldColor;
 end;
 
 procedure Register;
 begin
-  RegisterPropertyEditor(TypeInfo(TMetaDarkStyleControlBorders), TMetaDarkStyle,
-    'ControlBorders', TControlBordersPropertyEditor);
-  RegisterPropertyEditor(TypeInfo(TMetaDarkStyleColors), TMetaDarkStyle, 'Colors',
-    TColorsPropertyEditor);
-  RegisterPropertyEditor(TypeInfo(TFileName), TMetaDarkStyle, 'SchemeFile',
-    TSchemeFilePropertyEditor);
-  RegisterPropertyEditor(TypeInfo(Boolean), TMetaDarkStyle, 'AlwaysUseNative',
-    TAlwaysUseNativePropertyEditor);
-  RegisterPropertyEditor(TypeInfo(TTabSurfaceStyle), TMetaDarkStyle, 'TabSurfaceStyle',
-    TNativeStylePropertyEditor);
-  RegisterPropertyEditor(TypeInfo(TMetaDarkStyleCheckMark), TMetaDarkStyle, 'CheckMark',
-    TNativeStylePropertyEditor);
-  RegisterPropertyEditor(TypeInfo(TButtonIndicatorStyle), TMetaDarkStyle, 'CheckBoxRadioButtonStyle',
-    TNativeStylePropertyEditor);
-  RegisterPropertyEditor(TypeInfo(TPopupMenuBorderSetting), TMetaDarkStyle, 'PopupMenuBorderStyle',
-    TNativeStylePropertyEditor);
-  RegisterPropertyEditor(TypeInfo(TDarkControlBorderStyle), TMetaDarkStyle, 'ControlBorderStyle',
-    TNativeStylePropertyEditor);
+  RegisterPropertyEditor(TypeInfo(TColor), TMetaDarkStyleColors, '',
+    TPaletteColorPropertyEditor);
 end;
 
 end.

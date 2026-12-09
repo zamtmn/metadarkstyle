@@ -24,15 +24,19 @@ const
   mcmBold = uDarkStyleParams.mcmBold;
 
 type
+  TMetaDarkStyle = class;
+
   TMetaDarkStyleColors = class(TPersistent)
   private
+    FOwner: TMetaDarkStyle;
     FValues: TSysColors;
     function GetColor(Index: Integer): TColor;
     procedure SetColor(Index: Integer; Value: TColor);
     procedure ApplyTo(var Scheme: TDSColors);
   public
-    constructor Create;
+    constructor Create(AOwner: TMetaDarkStyle = nil);
     procedure Assign(Source: TPersistent); override;
+    property Owner: TMetaDarkStyle read FOwner;
   published
     property Scrollbar: TColor index COLOR_SCROLLBAR read GetColor write SetColor default clDefault;
     property Desktop: TColor index COLOR_BACKGROUND read GetColor write SetColor default clDefault;
@@ -196,11 +200,12 @@ uses
 {$ENDIF}
   TypInfo;
 
-constructor TMetaDarkStyleColors.Create;
+constructor TMetaDarkStyleColors.Create(AOwner: TMetaDarkStyle);
 var
   Index: Integer;
 begin
   inherited Create;
+  FOwner := AOwner;
   for Index := Low(FValues) to High(FValues) do
     FValues[Index] := clDefault;
 end;
@@ -297,7 +302,7 @@ end;
 constructor TMetaDarkStyle.Create(AOwner: TComponent);
 begin
   inherited Create(AOwner);
-  FColors := TMetaDarkStyleColors.Create;
+  FColors := TMetaDarkStyleColors.Create(Self);
   FControlBorders := TMetaDarkStyleControlBorders.Create;
   FControls := TMetaDarkStyleControls.Create;
   FEnabled := True;

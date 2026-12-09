@@ -18,6 +18,9 @@ procedure Register;
 
 implementation
 
+uses
+  MetaDarkStylePropertyEditors;
+
 function AppModeOpt2PreferredAppMode(am:TAppModeOpt):TPreferredAppMode;
 begin
   case am of
@@ -53,6 +56,7 @@ end;
 
 procedure Register;
 begin
+  MetaDarkStylePropertyEditors.Register;
   MetaDarkStyleOptionsID:=RegisterIDEOptionsEditor(GroupEnvironment,
                                                    TDarkStyleDSGNOptionsFrame,
                                                    MetaDarkStyleOptionsID)^.Index;

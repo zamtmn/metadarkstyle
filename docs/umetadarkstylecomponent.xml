@@ -47,7 +47,7 @@
       <element name="TMetaDarkStyle.SchemeFile">
         <short>Loads a color scheme from a .darkstylecolors file.</short>
         <descr>
-          <p>Relative paths start at the executable's folder. Leave empty to use ColorScheme. Style choices set on this component also apply to a scheme loaded from a file. The Object Inspector validates the file when MetaDarkStyleEditors is installed.</p>
+          <p>Relative paths start at the executable's folder. Leave empty to use ColorScheme. Style choices set on this component also apply to a scheme loaded from a file.</p>
         </descr>
       </element>
       <element name="TMetaDarkStyle.CheckBoxRadioButtonStyle">
@@ -77,7 +77,7 @@
       <element name="TMetaDarkStyle.Colors">
         <short>Overrides individual palette colors.</short>
         <descr>
-          <p>Expand Colors to change the palette. clDefault inherits the value from ColorScheme or SchemeFile. The Colors dialog in MetaDarkStyleEditors shows the effective colors and can reset an override to the scheme color.</p>
+          <p>Expand Colors to change the palette. clDefault inherits the value from ColorScheme or SchemeFile. With metadarkstyledsgn installed, the Object Inspector shows the swatch for the inherited color.</p>
         </descr>
       </element>
       <element name="TMetaDarkStyle.Controls">

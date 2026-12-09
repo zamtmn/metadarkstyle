@@ -18,6 +18,11 @@
     <Version Minor="9"/>
     <Files>
       <Item>
+        <Filename Value="src\dsgn\metadarkstylepropertyeditors.pas"/>
+        <AddToUsesPkgSection Value="False"/>
+        <UnitName Value="MetaDarkStylePropertyEditors"/>
+      </Item>
+      <Item>
         <Filename Value="src\dsgn\metadarkstyledsgnoptionsframe.pas"/>
         <AddToUsesPkgSection Value="False"/>
         <UnitName Value="MetaDarkStyleDSGNOptionsFrame"/>

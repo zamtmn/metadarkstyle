@@ -27,6 +27,7 @@ type
     FAppMode: TPreferredAppMode;
     FColorScheme: TMetaDarkStyleScheme;
     FSchemeFile: TFileName;
+    FAlwaysUseNative: Boolean;
     FButtonIndicatorStyle: TButtonIndicatorStyle;
     FCheckMark: TMetaDarkStyleCheckMark;
     FControlBorderStyle: TDarkControlBorderStyle;
@@ -42,6 +43,7 @@ type
     property AppMode: TPreferredAppMode read FAppMode write FAppMode default pamAllowDark;
     property ColorScheme: TMetaDarkStyleScheme read FColorScheme write FColorScheme default mdsDark;
     property SchemeFile: TFileName read FSchemeFile write FSchemeFile;
+    property AlwaysUseNative: Boolean read FAlwaysUseNative write FAlwaysUseNative default False;
     property ButtonIndicatorStyle: TButtonIndicatorStyle read FButtonIndicatorStyle
       write FButtonIndicatorStyle default bisScheme;
     property CheckMark: TMetaDarkStyleCheckMark read FCheckMark write FCheckMark default mcmScheme;
@@ -111,7 +113,7 @@ begin
 
   ApplyStyleOverrides(Scheme, ButtonIndicatorStyle, CheckMark, ControlBorderStyle,
     PopupMenuBorderStyle, TabSurfaceStyle);
-  ApplyMetaDarkStyle(Scheme, AppMode);
+  ApplyMetaDarkStyle(Scheme, AppMode, AlwaysUseNative);
 {$ENDIF}
 end;
 

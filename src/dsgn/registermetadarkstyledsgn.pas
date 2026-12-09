@@ -42,9 +42,11 @@ begin
   PreferredAppMode:=AppModeOpt2PreferredAppMode(MetaDarkStyleDSGNOpt.AppMode);
   Scheme:=GetScheme(MetaDarkStyleDSGNOpt.ColorScheme);
   with MetaDarkStyleDSGNOpt do
+  begin
     ApplyStyleOverrides(Scheme, ButtonIndicatorStyle, CheckMark, ControlBorderStyle,
       PopupMenuBorderSetting, TabSurfaceStyle);
-  ApplyMetaDarkStyle(Scheme);
+    ApplyMetaDarkStyle(Scheme, PreferredAppMode, AlwaysUseNative, LightFormDesigner);
+  end;
  {$ENDIF}
 end;
 

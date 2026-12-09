@@ -22,6 +22,8 @@ uses
 {$IFDEF WINDOWS}
 procedure ApplyMetaDarkStyle(const CS:TDSColors); overload;
 procedure ApplyMetaDarkStyle(const CS:TDSColors; Mode:TPreferredAppMode); overload;
+procedure ApplyMetaDarkStyle(const CS:TDSColors; Mode:TPreferredAppMode;
+  AlwaysUseNative: Boolean; LightFormDesigner: Boolean = False); overload;
 {$ENDIF}
 procedure MetaDarkFormChanged(Form: TObject);
 
@@ -38,15 +40,22 @@ end;
 
 procedure ApplyMetaDarkStyle(const CS:TDSColors; Mode:TPreferredAppMode);
 begin
+  ApplyMetaDarkStyle(CS, Mode, False, False);
+end;
+
+procedure ApplyMetaDarkStyle(const CS:TDSColors; Mode:TPreferredAppMode;
+  AlwaysUseNative: Boolean; LightFormDesigner: Boolean);
+begin
   if StyleInitialized then Exit;
   StyleInitialized:=True;
   PreferredAppMode:=Mode;
   InitDarkMode;
   {$IF DEFINED(LCLWin32)}
-  Initialize(CS);
+  Initialize(CS, AlwaysUseNative, LightFormDesigner);
   ApplyDarkStyle;
   {$ELSEIF DEFINED(LCLQt5) OR DEFINED(LCLQt6)}
-  uDarkStyle.ApplyDarkStyle(CS);
+  if not AlwaysUseNative then
+    uDarkStyle.ApplyDarkStyle(CS);
   {$ENDIF}
 end;
 {$ENDIF}

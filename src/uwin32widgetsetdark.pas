@@ -44,7 +44,8 @@ uses
 
 procedure ApplyDarkStyle;
 procedure DarkFormChanged(Form: TObject);
-procedure Initialize(const CS:TDSColors);
+procedure Initialize(const CS:TDSColors; AlwaysUseNative: Boolean = False;
+  LightFormDesigner: Boolean = False);
 procedure SetColorsScheme(Scheme:TDSColors);
 procedure TryEnforceDarkStyleForCtrl(AWinControl: TWinControl);
 
@@ -174,6 +175,7 @@ const
   ID_SUB_LISTVIEW    = 6;
   ID_SUB_CONTROLBORDER = 7;
   ID_SUB_COMBOLISTBORDER = 9;
+  ID_SUB_LIGHTDESIGNER = 10;
   ID_SUB_TABCONTROL = 11;
 
 const
@@ -210,6 +212,9 @@ const
 
 type
   TThemeClassMap = specialize TMap<HTHEME, LPCWSTR, specialize TLess<HTHEME>>;
+  TLightDesigner = class
+    procedure AttachWindow(Data: PtrInt);
+  end;
 
 var
   ThemeClass: TThemeClassMap = nil;
@@ -219,6 +224,8 @@ var
   SysColor: TSysColors;
   SysColorBrush: array[0..COLOR_ENDCOLORS] of HBRUSH;
   DrawControl: TDrawControl;
+  UseNativeDrawing: Boolean;
+  LightDesigner: TLightDesigner;
   DefSubclassProc: function(hWnd: HWND; uMsg: UINT; wParam: WPARAM; lParam: LPARAM): LRESULT; stdcall;
   SetWindowSubclass: function(hWnd: HWND; pfnSubclass: SUBCLASSPROC; uIdSubclass: UINT_PTR; dwRefData: DWORD_PTR): BOOL; stdcall;
   RemoveWindowSubclass: function(hWnd: HWND; pfnSubclass: SUBCLASSPROC; uIdSubclass: UINT_PTR): BOOL; stdcall;
@@ -230,9 +237,125 @@ var
   TrampolineDrawThemeText: function(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; pszText: LPCWSTR; iCharCount: Integer;
                                     dwTextFlags, dwTextFlags2: DWORD; const pRect: TRect): HRESULT; stdcall = nil;
   TrampolineDrawThemeBackground: function(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: Pointer): HRESULT; stdcall =  nil;
+  NativeDrawEdge: function(DC: HDC; var Bounds: TRect; Edge, Flags: UINT): BOOL; stdcall;
+  NativeGetSysColor: function(Index: Integer): DWORD; stdcall;
+  NativeGetSysColorBrush: function(Index: Integer): HBRUSH; stdcall;
+  NativeSelectObject: function(DC: HDC; Obj: HGDIOBJ): HGDIOBJ; stdcall;
+  NativeFillRect: function(DC: HDC; const Bounds: TRect; Brush: HBRUSH): Integer; stdcall;
+  NativeFrameRect: function(DC: HDC; const Bounds: TRect; Brush: HBRUSH): Integer; stdcall;
 
 threadvar
+  PaintingLightDesigner: Boolean;
+  LightBackgroundForm: TCustomForm;
   PaintingTabControl: TCustomTabControl;
+
+function IsLightDesignerControl(Control: TControl): Boolean;
+begin
+  Result:= Assigned(LightDesigner) and Assigned(Control) and
+    ((Control.ComponentState * [csDesigning, csDesignInstance] <> []) or
+     ((Control is TCustomForm) and Assigned(TCustomForm(Control).Designer)));
+end;
+
+function IsLightDesignerWindow(Window: HWND): Boolean;
+var
+  Info: PWin32WindowInfo;
+begin
+  if Assigned(LightDesigner) then
+    while Window <> 0 do
+    begin
+      Info:= GetWin32WindowInfo(Window);
+      if Assigned(Info) and IsLightDesignerControl(Info^.WinControl) then Exit(True);
+      Window:= GetAncestor(Window, GA_PARENT);
+    end;
+  Result:= False;
+end;
+
+function LightSystemBrush(Brush: HBRUSH): HBRUSH;
+var
+  Index: Integer;
+begin
+  if PaintingLightDesigner and (Brush <> 0) then
+    for Index:= Low(SysColorBrush) to High(SysColorBrush) do
+      if Brush = SysColorBrush[Index] then
+        Exit(NativeGetSysColorBrush(Index));
+  Result:= Brush;
+end;
+
+function SelectObjectForPaint(DC: HDC; Obj: HGDIOBJ): HGDIOBJ; stdcall;
+begin
+  Result:= NativeSelectObject(DC, LightSystemBrush(Obj));
+end;
+
+function FillRectForPaint(DC: HDC; const Bounds: TRect; Brush: HBRUSH): Integer; stdcall;
+var
+  ColorIndex: Integer;
+begin
+  if Assigned(LightBackgroundForm) and (Bounds.Left = 0) and (Bounds.Top = 0) and
+     (Bounds.Right = LightBackgroundForm.Width) and (Bounds.Bottom = LightBackgroundForm.Height) and
+     (LightBackgroundForm.Brush.Style = bsSolid) then
+  begin
+    ColorIndex:= SysColorToSysColorIndex(LightBackgroundForm.Brush.Color);
+    if ColorIndex = COLOR_FORM then ColorIndex:= COLOR_BTNFACE;
+    if (ColorIndex >= 0) and (ColorIndex < COLOR_FORM) then
+      Exit(NativeFillRect(DC, Bounds, NativeGetSysColorBrush(ColorIndex)));
+  end;
+  Result:= NativeFillRect(DC, Bounds, LightSystemBrush(Brush));
+end;
+
+function FrameRectForPaint(DC: HDC; const Bounds: TRect; Brush: HBRUSH): Integer; stdcall;
+begin
+  Result:= NativeFrameRect(DC, Bounds, LightSystemBrush(Brush));
+end;
+
+function LightDesignerWindowProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
+  lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
+var
+  WasLight: Boolean;
+  PreviousForm: TCustomForm;
+  Control: TWinControl;
+begin
+  case Msg of
+    WM_ERASEBKGND, WM_PAINT, WM_PRINT, WM_PRINTCLIENT,
+    WM_CTLCOLORMSGBOX..WM_CTLCOLORSTATIC: ;
+    WM_NCDESTROY:
+      begin
+        RemoveWindowSubclass(Window, @uWin32WidgetSetDark.LightDesignerWindowProc, uISubClass);
+        Exit(DefSubclassProc(Window, Msg, wParam, lParam));
+      end;
+    else
+      Exit(DefSubclassProc(Window, Msg, wParam, lParam));
+  end;
+  WasLight:= PaintingLightDesigner;
+  PreviousForm:= LightBackgroundForm;
+  PaintingLightDesigner:= True;
+  try
+    case Msg of
+      WM_ERASEBKGND, WM_PAINT, WM_PRINT, WM_PRINTCLIENT:
+        begin
+          Control:= GetWin32WindowInfo(Window)^.WinControl;
+          if Control is TCustomForm then
+            LightBackgroundForm:= TCustomForm(Control)
+          else
+            LightBackgroundForm:= nil;
+        end;
+    end;
+    Result:= DefSubclassProc(Window, Msg, wParam, lParam);
+    if (Msg >= WM_CTLCOLORMSGBOX) and (Msg <= WM_CTLCOLORSTATIC) then
+      Result:= LightSystemBrush(HBRUSH(Result));
+  finally
+    LightBackgroundForm:= PreviousForm;
+    PaintingLightDesigner:= WasLight;
+  end;
+end;
+
+procedure TLightDesigner.AttachWindow(Data: PtrInt);
+var
+  Window: HWND;
+begin
+  Window:= HWND(Data);
+  if IsLightDesignerWindow(Window) then
+    SetWindowSubclass(Window, @LightDesignerWindowProc, ID_SUB_LIGHTDESIGNER, 0);
+end;
 
 function TabControlPaintProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
   lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
@@ -298,7 +421,7 @@ end;
 
 procedure TryEnforceDarkStyleForCtrl(AWinControl:TWinControl);
 begin
-  if (AWinControl <> nil) then begin
+  if (AWinControl <> nil) and not IsLightDesignerControl(AWinControl) then begin
      AWinControl.Color := clWindow;
      EnableDarkStyle(AWinControl.Handle);
   end;
@@ -544,6 +667,8 @@ var
   LCanvas : TCanvas;
   LButton, RButton: TUDAlignButton;
 begin
+  if PaintingLightDesigner or IsLightDesignerWindow(Window) then
+    Exit(CallWindowProc(OldUpDownWndProc, Window, Msg, wParam, lParam));
   case Msg of
     WM_PAINT:
     begin
@@ -623,6 +748,8 @@ end;
 class function TWin32WSTrackBarDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
 begin
+  if IsLightDesignerControl(AWinControl) then
+    Exit(inherited CreateHandle(AWinControl, AParams));
   AWinControl.Color:= SysColor[COLOR_BTNFACE];
   Result:= inherited CreateHandle(AWinControl, AParams);
   SetWindowSubclass(Result, @TrackBarWindowProc, ID_SUB_TRACKBAR, 0);
@@ -634,6 +761,11 @@ var
   NMHdr: PNMHDR;
   NMCustomDraw: PNMCustomDraw;
 begin
+  if IsLightDesignerControl(AWinControl) then
+  begin
+    inherited DefaultWndHandler(AWinControl, AMessage);
+    Exit;
+  end;
   with TLMessage(AMessage) do
     case Msg of
       CN_NOTIFY:
@@ -788,7 +920,7 @@ var
   Style: TPopupMenuBorderStyle;
   Color: COLORREF;
 begin
-  if (Code = HC_ACTION) and IsDarkModeEnabled then
+  if (Code = HC_ACTION) and IsDarkModeEnabled and not PaintingLightDesigner then
   begin
     Msg:= PCWPSTRUCT(lParam);
     if ((Msg^.message = WM_CREATE) or
@@ -820,7 +952,8 @@ end;
 class procedure TWin32WSPopupMenuDark.Popup(const APopupMenu: TPopupMenu;
   const X, Y: integer);
 begin
-  SetMenuBackground(APopupMenu.Handle);
+  if not PaintingLightDesigner then
+    SetMenuBackground(APopupMenu.Handle);
 
   inherited Popup(APopupMenu, X, Y);
 end;
@@ -835,13 +968,13 @@ begin
     begin
       AWinControl.Color:= SysColor[COLOR_WINDOW];
       with TCustomTreeView(AWinControl) do begin
-        if DrawControl.TreeViewExpandSignOverride then
+        if DrawControl.TreeViewExpandSignOverride and not UseNativeDrawing then
           ExpandSignType:=DrawControl.TreeViewExpandSignValue;
         TreeLineColor:= SysColor[COLOR_GRAYTEXT];
         ExpandSignColor:= SysColor[COLOR_GRAYTEXT];
       end;
     end;
-    if AWinControl is TCustomGrid then
+    if (AWinControl is TCustomGrid) and not UseNativeDrawing then
       with TCustomGridAccess(AWinControl) do
         if Flat and (BorderStyle = bsSingle) then
           case DrawControl.ControlBorderStyle of
@@ -914,6 +1047,12 @@ class function TWin32WSCustomFormDark.CreateHandle(
 var
   Info: PWin32WindowInfo;
 begin
+  if IsLightDesignerControl(AWinControl) then
+  begin
+    Result:= inherited CreateHandle(AWinControl, AParams);
+    LightDesigner.AttachWindow(PtrInt(Result));
+    Exit;
+  end;
   if not (csDesigning in AWinControl.ComponentState) then begin
     AWinControl.DoubleBuffered:= True;
     AWinControl.Color:= SysColor[COLOR_BTNFACE];
@@ -1027,7 +1166,8 @@ class function TWin32WSCustomListViewDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
-  SetWindowSubclass(Result, @ListViewWindowProc, ID_SUB_LISTVIEW, 0);
+  if not IsLightDesignerControl(AWinControl) then
+    SetWindowSubclass(Result, @ListViewWindowProc, ID_SUB_LISTVIEW, 0);
   if not (csDesigning in AWinControl.ComponentState) then begin
      EnableDarkStyle(Result);
      ApplyControlBorder(Result, AWinControl, ContainerBorderStyle, cbpPlain);
@@ -1084,6 +1224,7 @@ procedure ApplyComboListBorder(Window: HWND);
 var
   Style: LONG_PTR;
 begin
+  if UseNativeDrawing then Exit;
   Style:= GetWindowLongPtr(Window, GWL_STYLE);
   if Style and WS_BORDER = 0 then Exit;
   case DrawControl.ControlBorderStyle of
@@ -1142,7 +1283,7 @@ begin
     begin
       if EnableDarkListBox(Info.hwndList, Background) then
       begin
-        if not DrawControl.CustomDrawComboBoxs then
+        if UseNativeDrawing or not DrawControl.CustomDrawComboBoxs then
           PopupColor:= Background;
       end
       else
@@ -1302,15 +1443,19 @@ class function TWin32WSStatusBarDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
-  SetWindowSubclass(Result, @StatusBarWndProc, ID_SUB_STATUSBAR, 0);
+  if not IsLightDesignerControl(AWinControl) then
+    SetWindowSubclass(Result, @StatusBarWndProc, ID_SUB_STATUSBAR, 0);
 end;
 
 {
   Forward declared functions
 }
 function InterceptOpenThemeData(hwnd: hwnd; pszClassList: LPCWSTR): hTheme; stdcall; forward;
+function DrawNativeDarkBackground(Theme: HTHEME; ClassName: PWideChar; DC: HDC;
+  Part, State: Integer; const Bounds: TRect; ClipRect: PRECT): Boolean; forward;
 procedure DrawButton(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: PRECT); forward;
 procedure DrawEdit(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: PRECT); forward;
+procedure DrawScrollBar(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: PRECT); forward;
 procedure DrawReBar(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect; pClipRect: PRECT); forward;
 procedure DrawTreeSelection(DC: HDC; State: Integer; const Bounds: TRect; ClipRect: PRECT); forward;
 
@@ -1346,6 +1491,37 @@ begin
     IsTheme(Theme, teTreeview);
 end;
 
+function LightThemeClass(Theme: HTHEME): PWideChar;
+var
+  ClassName: LPCWSTR;
+begin
+  Result:= nil;
+  if not ThemeClass.TryGetValue(Theme, ClassName) then Exit;
+  if lstrcmpiW(ClassName, VSCLASS_DARK_BUTTON) = 0 then
+    Result:= VSCLASS_BUTTON
+  else if lstrcmpiW(ClassName, VSCLASS_DARK_EDIT) = 0 then
+    Result:= VSCLASS_EDIT
+  else if lstrcmpiW(ClassName, VSCLASS_DARK_COMBOBOX) = 0 then
+    Result:= VSCLASS_COMBOBOX
+  else if lstrcmpiW(ClassName, VSCLASS_DARK_TAB) = 0 then
+    Result:= VSCLASS_TAB
+  else if lstrcmpiW(ClassName, VSCLASS_DARK_SCROLLBAR) = 0 then
+    Result:= VSCLASS_SCROLLBAR;
+end;
+
+function OpenThemeForDC(ClassName: PWideChar; DC: HDC): HTHEME;
+{$IF LCL_FULLVERSION >= 3000000}
+var
+  DPI: Integer;
+{$ENDIF}
+begin
+  {$IF LCL_FULLVERSION >= 3000000}
+  DPI:= Win32Int.GetDpiForWindow(WindowFromDC(DC));
+  if DPI <> 0 then Exit(Win32Int.OpenThemeDataForDpi(0, ClassName, DPI));
+  {$ENDIF}
+  Result:= TrampolineOpenThemeData(0, ClassName);
+end;
+
 {
   Draws text using the color and font defined by the visual style
 }
@@ -1362,7 +1538,26 @@ begin
 end;
 var
   OldColor: COLORREF;
+  ClassName: PWideChar;
+  LightTheme: HTHEME;
 begin
+  if PaintingLightDesigner then
+  begin
+    ClassName:= LightThemeClass(hTheme);
+    if Assigned(ClassName) then
+    begin
+      LightTheme:= OpenThemeForDC(ClassName, hdc);
+      if LightTheme = 0 then Exit(E_FAIL);
+      try
+        Exit(TrampolineDrawThemeText(LightTheme, hdc, iPartId, iStateId, pszText,
+          iCharCount, dwTextFlags, dwTextFlags2, pRect));
+      finally
+        CloseThemeData(LightTheme);
+      end;
+    end;
+    Exit(TrampolineDrawThemeText(hTheme, hdc, iPartId, iStateId, pszText,
+      iCharCount, dwTextFlags, dwTextFlags2, pRect));
+  end;
   OldColor:= GetTextColor(hdc);
   if IsTheme(hTheme, teToolTip) then
     OldColor:= SysColor[COLOR_INFOTEXT]
@@ -1445,8 +1640,31 @@ var
   AColor: TColor;
   LCanvas: TCanvas;
   AStyle: TTextStyle;
+  ClassName: PWideChar;
+  LightTheme: HTHEME;
 begin
-  if (hTheme = Win32Theme.Theme[teScrollBar]) then begin
+  if PaintingLightDesigner then
+  begin
+    ClassName:= LightThemeClass(hTheme);
+    if Assigned(ClassName) then
+    begin
+      LightTheme:= OpenThemeForDC(ClassName, hdc);
+      if LightTheme = 0 then Exit(E_FAIL);
+      try
+        Exit(TrampolineDrawThemeBackground(LightTheme, hdc, iPartId, iStateId, pRect, pClipRect));
+      finally
+        CloseThemeData(LightTheme);
+      end;
+    end;
+    Exit(TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect));
+  end;
+  if UseNativeDrawing and IsTheme(hTheme, teComboBox) and
+     DrawNativeDarkBackground(0, VSCLASS_DARK_COMBOBOX, hdc, iPartId, iStateId, pRect, pClipRect) then
+    Exit(S_OK);
+  if IsTheme(hTheme, teScrollBar) then begin
+    if UseNativeDrawing and not DrawNativeDarkBackground(0, VSCLASS_DARK_SCROLLBAR,
+      hdc, iPartId, iStateId, pRect, pClipRect) then
+      DrawScrollBar(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
 
   end else if IsTheme(hTheme, teHeader) or IsTheme(hTheme, teListView) then begin
     LCanvas:= TCanvas.Create;
@@ -1652,8 +1870,8 @@ begin
     DrawEdit(hTheme,hdc,iPartId,iStateId,pRect,pClipRect)
   else if (hTheme = Win32Theme.Theme[teRebar]) then
     DrawRebar(hTheme,hdc,iPartId,iStateId,pRect,pClipRect)
-  else if (iPartId in [TABP_PANE, TABP_BODY]) and
-          (DrawControl.ControlBorderStyle <> cbrsDefault) and IsTheme(hTheme, teTab) then
+  else if (UseNativeDrawing or ((iPartId in [TABP_PANE, TABP_BODY]) and
+          (DrawControl.ControlBorderStyle <> cbrsDefault))) and IsTheme(hTheme, teTab) then
     Exit(DrawTabBackground(0, hdc, iPartId, iStateId, pRect, pClipRect))
 
   else if IsPaletteTreeSelection(hTheme, iPartId, iStateId) then
@@ -1734,6 +1952,7 @@ var
   end;
 
 begin
+  if PaintingLightDesigner then Exit(NativeDrawEdge(hdc, qrc, edge, grfFlags));
   Result:= False;
   if IsRectEmpty(qrc) then
     Exit;
@@ -1778,6 +1997,7 @@ end;
 }
 function GetSysColorDark(nIndex: longint): DWORD; stdcall;
 begin
+  if PaintingLightDesigner then Exit(NativeGetSysColor(nIndex));
   if (nIndex >= 0) and (nIndex <= COLOR_ENDCOLORS) then
     Result:= SysColor[nIndex]
   else begin
@@ -1865,7 +2085,7 @@ var
   Style: TDarkControlBorderStyle;
   ExStyle: LONG_PTR;
 begin
-  if (Window = 0) or (csDesigning in Control.ComponentState) then Exit;
+  if (Window = 0) or (csDesigning in Control.ComponentState) or UseNativeDrawing then Exit;
   ExStyle:= GetWindowLongPtr(Window, GWL_EXSTYLE);
   if ExStyle and WS_EX_CLIENTEDGE = 0 then Exit;
   Style:= DrawControl.ControlBorderStyle;
@@ -1906,7 +2126,27 @@ const
 function _CreateWindowExW(dwExStyle: DWORD; lpClassName: LPCWSTR; lpWindowName: LPCWSTR; dwStyle: DWORD; X: longint; Y: longint; nWidth: longint; nHeight: longint; hWndParent: HWND; hMenu: HMENU; hInstance: HINST; lpParam: LPVOID): HWND; stdcall;
 var
   AParams: PNCCreateParams absolute lpParam;
+  WasLight: Boolean;
 begin
+  if Assigned(LightDesigner) and (IsLightDesignerWindow(hWndParent) or
+     ((hInstance = System.HInstance) and Assigned(AParams) and
+      IsLightDesignerControl(AParams^.WinControl))) then
+  begin
+    WasLight:= PaintingLightDesigner;
+    PaintingLightDesigner:= True;
+    try
+      Result:= __CreateWindowExW(dwExStyle, lpClassName, lpWindowName, dwStyle,
+        X, Y, nWidth, nHeight, hWndParent, hMenu, hInstance, lpParam);
+      if Result <> 0 then
+      begin
+        AllowDarkModeForWindow(Result, False);
+        Application.QueueAsyncCall(@LightDesigner.AttachWindow, PtrInt(Result));
+      end;
+    finally
+      PaintingLightDesigner:= WasLight;
+    end;
+    Exit;
+  end;
   if IsDarkModeEnabled then
   begin
     if Assigned(AParams) and (AParams^.WinControl is TCustomForm) then
@@ -2058,7 +2298,7 @@ end;
 
 procedure ScreenFormEvent(Self, Sender: TObject; Form: TCustomForm);
 begin
-  if Assigned(Form.Menu) then
+  if Assigned(Form.Menu) and not IsLightDesignerControl(Form) then
   begin
     Form.Menu.OwnerDraw:= True;
     SetMenuBackground(GetMenu(Form.Handle));
@@ -2089,8 +2329,11 @@ begin
 
   OpenThemeData:= @InterceptOpenThemeData;
 
-  DefBtnColors[dctFont]:= SysColor[COLOR_BTNTEXT];
-  DefBtnColors[dctBrush]:= SysColor[COLOR_BTNFACE];
+  if not Assigned(LightDesigner) then
+  begin
+    DefBtnColors[dctFont]:= SysColor[COLOR_BTNTEXT];
+    DefBtnColors[dctBrush]:= SysColor[COLOR_BTNFACE];
+  end;
 
   Handler.Code:= @ScreenFormEvent;
   Screen.AddHandlerFormVisibleChanged(TScreenFormEvent(Handler), True);
@@ -2127,7 +2370,7 @@ begin
   WSMenus.RegisterMenu;
   WSMenus.RegisterPopupMenu;
   RegisterWSComponent(TPopupMenu, TWin32WSPopupMenuDark);
-  if PopupMenuHook = 0 then
+  if (PopupMenuHook = 0) and not UseNativeDrawing then
     PopupMenuHook:= SetWindowsHookEx(WH_CALLWNDPROC, @WatchPopupMenus, 0, GetCurrentThreadId);
 
   WSForms.RegisterScrollBox;
@@ -2229,10 +2472,10 @@ var
 begin
   NativeTheme:= Theme;
   if NativeTheme = 0 then
-    NativeTheme:= TrampolineOpenThemeData(0, ClassName);
+    NativeTheme:= OpenThemeForDC(ClassName, DC);
   if NativeTheme = 0 then Exit(False);
   try
-    Result:= IsThemePartDefined(NativeTheme, Part, State) and
+    Result:= IsThemePartDefined(NativeTheme, Part, 0) and
       (TrampolineDrawThemeBackground(NativeTheme, DC, Part, State, Bounds, ClipRect) = S_OK);
   finally
     if Theme = 0 then CloseThemeData(NativeTheme);
@@ -2244,6 +2487,8 @@ procedure DrawEdit(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const p
 var
   DCState: Integer;
 begin
+  if UseNativeDrawing and
+     DrawNativeDarkBackground(0, VSCLASS_DARK_EDIT, hdc, iPartId, iStateId, pRect, pClipRect) then Exit;
   if iPartId <> EP_EDITTEXT then
   begin
     TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
@@ -2578,8 +2823,8 @@ var
 
   function DrawIndicator(Theme: HTHEME): Boolean;
   begin
-    Result:= TrampolineDrawThemeBackground(Theme, DC, Part, State, Bounds, ClipRect) = S_OK;
-    if Result and DrawControl.BoldCheckBoxMark and (Part = BP_CHECKBOX) and
+    Result:= DrawNativeDarkBackground(Theme, nil, DC, Part, State, Bounds, ClipRect);
+    if Result and not UseNativeDrawing and DrawControl.BoldCheckBoxMark and (Part = BP_CHECKBOX) and
        (State in [CBS_CHECKEDNORMAL, CBS_CHECKEDHOT, CBS_CHECKEDPRESSED, CBS_CHECKEDDISABLED]) then
       DrawNativeCheckBoxMark(Theme, DC, State, Bounds, ClipRect);
   end;
@@ -2617,7 +2862,10 @@ end;
 procedure DrawButton(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
   pClipRect: PRECT);
 begin
-  if (iPartId in [BP_CHECKBOX, BP_RADIOBUTTON]) and not DrawControl.CustomDrawCheckBoxRadioButtons and
+  if UseNativeDrawing and not (iPartId in [BP_CHECKBOX, BP_RADIOBUTTON]) and
+     DrawNativeDarkBackground(0, VSCLASS_DARK_BUTTON, hdc, iPartId, iStateId, pRect, pClipRect) then Exit;
+  if (iPartId in [BP_CHECKBOX, BP_RADIOBUTTON]) and
+     (UseNativeDrawing or not DrawControl.CustomDrawCheckBoxRadioButtons) and
      DrawNativeButtonIndicator(hTheme, hdc, iPartId, iStateId, pRect, pClipRect) then Exit;
 
   case iPartId of
@@ -2759,7 +3007,8 @@ var
 begin
   Result:= S_OK;
   BorderStyle:= DrawControl.ControlBorderStyle;
-  if (BorderStyle = cbrsNative) and (lstrcmpiW(VSCLASS_DARK_TAB, VSCLASS_DARK_TAB2) = 0) and
+  if (UseNativeDrawing or (BorderStyle = cbrsNative)) and
+     (lstrcmpiW(VSCLASS_DARK_TAB, VSCLASS_DARK_TAB2) = 0) and
      DrawNativeDarkBackground(Theme, VSCLASS_DARK_TAB, DC, Part, State, Bounds, ClipRect) then Exit;
 
   FillTabSurface:= (BorderStyle in [cbrsPalette, cbrsNone]) and
@@ -2909,8 +3158,10 @@ begin
 end;
 function InterceptOpenNCThemeData(hwnd: hwnd; pszClassList: LPCWSTR): hTheme; stdcall;
 begin
-  result:=InterceptOpenThemeData(hwnd,pszClassList);
-  hwnd:=hwnd;
+  if (hwnd <> 0) and (PaintingLightDesigner or IsLightDesignerWindow(hwnd)) then
+    Result:= TrampolineOpenNCThemeData(hwnd, pszClassList)
+  else
+    Result:= InterceptOpenThemeData(hwnd, pszClassList);
 end;
 
 function InterceptOpenThemeData(hwnd: hwnd; pszClassList: LPCWSTR): hTheme; stdcall;
@@ -2919,6 +3170,8 @@ var
 begin
   if (hwnd <> 0) then
   begin
+    if PaintingLightDesigner or IsLightDesignerWindow(hwnd) then
+      Exit(TrampolineOpenThemeData(hwnd, pszClassList));
     P:= GetWindowLongPtr(hwnd, GWL_EXSTYLE);
 
     // comctl32 creates some children itself (a list view's header, its tooltips),
@@ -2969,7 +3222,8 @@ begin
   end;
 
   Result:= TrampolineOpenThemeData(hwnd, pszClassList);
-  ThemeClass.Insert(Result, pszClassList);
+  if Result <> 0 then
+    ThemeClass.Insert(Result, pszClassList);
 end;
 
 function InterceptDrawThemeText(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; pszText: LPCWSTR; iCharCount: Integer;
@@ -2978,6 +3232,9 @@ var
   OldColor: COLORREF;
   ClassName: LPCWSTR;
 begin
+  if PaintingLightDesigner then
+    Exit(TrampolineDrawThemeText(hTheme, hdc, iPartId, iStateId, pszText,
+      iCharCount, dwTextFlags, dwTextFlags2, pRect));
   if Assigned(ThemeClass) then
     if ThemeClass.TryGetValue(hTheme, ClassName) then
     begin
@@ -3031,6 +3288,8 @@ var
   ClassName: LPCWSTR;
   BorderStyle: TDarkControlBorderStyle;
 begin
+  if PaintingLightDesigner then
+    Exit(TrampolineDrawThemeBackground(hTheme, hdc, iPartId, iStateId, pRect, pClipRect));
   if assigned(ThemeClass)then
     if ThemeClass.TryGetValue(hTheme, ClassName) then
     begin
@@ -3040,18 +3299,23 @@ begin
       try
         if (SameText(ClassName, VSCLASS_SCROLLBAR))then
         begin
-          if DrawControl.CustomDrawScrollbars then
+          if DrawControl.CustomDrawScrollbars and not UseNativeDrawing then
             DrawScrollBar(hTheme, hdc, iPartId, iStateId, pRect, pClipRect)
           else if not DrawNativeDarkBackground(0, VSCLASS_DARK_SCROLLBAR, hdc,
             iPartId, iStateId, pRect, pClipRect) then
             DrawScrollBar(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
         end
-        else if (SameText(ClassName, VSCLASS_DARK_SCROLLBAR))and DrawControl.CustomDrawScrollbars then
+        else if SameText(ClassName, VSCLASS_DARK_SCROLLBAR) and
+                (DrawControl.CustomDrawScrollbars or UseNativeDrawing) then
         begin
-          DrawScrollBar(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
+          if not UseNativeDrawing or
+             not DrawNativeDarkBackground(hTheme, nil, hdc, iPartId, iStateId, pRect, pClipRect) then
+            DrawScrollBar(hTheme, hdc, iPartId, iStateId, pRect, pClipRect);
         end
         else if SameText(ClassName, VSCLASS_DARK_COMBOBOX) then
         begin
+          if UseNativeDrawing and
+             DrawNativeDarkBackground(hTheme, nil, hdc, iPartId, iStateId, pRect, pClipRect) then Exit(S_OK);
           BorderStyle:= DrawControl.ControlBorderStyle;
           if (iPartId in [CP_BORDER, CP_READONLY]) and
              (BorderStyle in [cbrsPalette, cbrsNone]) then
@@ -3178,11 +3442,25 @@ begin
     PCardinal(PByte(AddrVA) + 2)^);
 end;
 
-procedure Initialize(const CS:TDSColors);
+procedure Initialize(const CS:TDSColors; AlwaysUseNative: Boolean; LightFormDesigner: Boolean);
 var
   hModule, hUxTheme: THandle;
   pLibrary, pFunction: PPointer;
   pImpDesc: PIMAGE_DELAYLOAD_DESCRIPTOR;
+
+  procedure HookBrushDrawing(NativeProc, ImportProc, PaintProc: Pointer);
+  var
+    Entry: PPointer;
+  begin
+    Entry:= nil;
+    if Assigned(pLibrary) then
+      Entry:= FindImportFunction(pLibrary, NativeProc);
+    if not Assigned(Entry) then
+      Entry:= FindIATEntry(ImportProc);
+    if Assigned(Entry) then
+      ReplaceImportFunction(Entry, PaintProc);
+  end;
+
 begin
   if not IsDarkModeEnabled then
     Exit;
@@ -3193,6 +3471,9 @@ begin
     VSCLASS_DARK_TAB:=VSCLASS_DARK_TAB1;
 
   InitializeColors(CS);
+  UseNativeDrawing:= AlwaysUseNative;
+  if LightFormDesigner then
+    LightDesigner:= TLightDesigner.Create;
 
   WinRegister(ClassNameW);
   WinRegister(ClassNameTC);
@@ -3207,8 +3488,25 @@ begin
   Pointer(SetWindowSubclass):= GetProcAddress(hModule, 'SetWindowSubclass');
   Pointer(RemoveWindowSubclass):= GetProcAddress(hModule, 'RemoveWindowSubclass');
 
+  hUxTheme:= GetModuleHandle(themelib);
+  Pointer(TrampolineOpenThemeData):= GetProcAddress(hUxTheme, 'OpenThemeData');
+  Pointer(TrampolineOpenNCThemeData):= GetProcAddress(hUxTheme, MAKEINTRESOURCEA(49));
+  Pointer(TrampolineDrawThemeText):= GetProcAddress(hUxTheme, 'DrawThemeText');
+  Pointer(TrampolineDrawThemeBackground):= GetProcAddress(hUxTheme, 'DrawThemeBackground');
+  hModule:= GetModuleHandle(user32);
+  Pointer(NativeDrawEdge):= GetProcAddress(hModule, 'DrawEdge');
+  Pointer(NativeGetSysColor):= GetProcAddress(hModule, 'GetSysColor');
+  Pointer(NativeGetSysColorBrush):= GetProcAddress(hModule, 'GetSysColorBrush');
+
   // Override several system functions
   pLibrary:= FindImportLibrary(MainInstance, user32);
+  if LightFormDesigner then
+  begin
+    Pointer(NativeFillRect):= GetProcAddress(hModule, 'FillRect');
+    Pointer(NativeFrameRect):= GetProcAddress(hModule, 'FrameRect');
+    HookBrushDrawing(Pointer(NativeFillRect), @Windows.FillRect, @FillRectForPaint);
+    HookBrushDrawing(Pointer(NativeFrameRect), @Windows.FrameRect, @FrameRectForPaint);
+  end;
   if Assigned(pLibrary) then
   begin
     hModule:= GetModuleHandle(user32);
@@ -3264,6 +3562,11 @@ begin
   end;
 
   pLibrary:= FindImportLibrary(MainInstance, gdi32);
+  if LightFormDesigner then
+  begin
+    Pointer(NativeSelectObject):= GetProcAddress(GetModuleHandle(gdi32), 'SelectObject');
+    HookBrushDrawing(Pointer(NativeSelectObject), @Windows.SelectObject, @SelectObjectForPaint);
+  end;
   if Assigned(pLibrary) then
   begin
     hModule:= GetModuleHandle(gdi32);
@@ -3288,13 +3591,8 @@ begin
   pImpDesc:= FindDelayImportLibrary(hModule, themelib);
   if Assigned(pImpDesc) then
   begin
-    hUxTheme:= GetModuleHandle(themelib);
-    Pointer(TrampolineOpenNCThemeData):= GetProcAddress(hUxTheme, MAKEINTRESOURCEA(49));
-    Pointer(TrampolineOpenThemeData):= GetProcAddress(hUxTheme, 'OpenThemeData');
-    Pointer(TrampolineDrawThemeText):= GetProcAddress(hUxTheme, 'DrawThemeText');
-    Pointer(TrampolineDrawThemeBackground):= GetProcAddress(hUxTheme, 'DrawThemeBackground');
-
-    ReplaceDelayImportFunctionByOrdinal(hModule, pImpDesc, 49, @InterceptOpenNCThemeData);
+    if Assigned(TrampolineOpenNCThemeData) then
+      ReplaceDelayImportFunctionByOrdinal(hModule, pImpDesc, 49, @InterceptOpenNCThemeData);
     ReplaceDelayImportFunction(hModule, pImpDesc, 'OpenThemeData', @InterceptOpenThemeData);
     ReplaceDelayImportFunction(hModule, pImpDesc, 'DrawThemeText', @InterceptDrawThemeText);
     ReplaceDelayImportFunction(hModule, pImpDesc, 'DrawThemeBackground', @InterceptDrawThemeBackground);
@@ -3339,6 +3637,11 @@ end;
 
 initialization
 finalization
+  if Assigned(LightDesigner) then
+  begin
+    if Assigned(Application) then Application.RemoveAsyncCalls(LightDesigner);
+    FreeAndNil(LightDesigner);
+  end;
   if PopupMenuHook <> 0 then
     UnhookWindowsHookEx(PopupMenuHook);
   if Assigned(ThemeClass) then

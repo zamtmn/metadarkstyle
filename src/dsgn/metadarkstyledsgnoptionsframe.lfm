@@ -21,7 +21,8 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     Width = 265
     BorderSpacing.Left = 6
     BorderSpacing.Right = 6
-    Caption = 'PreferredAppMode (Need restart)'
+    Caption = 'App appearance (restart required)'
+    FocusControl = PAMComboBox
   end
   object PAMComboBox: TComboBox
     AnchorSideLeft.Control = Label1
@@ -37,12 +38,6 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     BorderSpacing.Top = 6
     BorderSpacing.Right = 6
     ItemHeight = 25
-    Items.Strings = (
-      'Default'
-      'AllowDark'
-      'ForceDark'
-      'ForceLight'
-    )
     ParentFont = False
     Style = csDropDownList
     TabOrder = 0
@@ -62,6 +57,7 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     BorderSpacing.Top = 6
     BorderSpacing.Right = 6
     ItemHeight = 25
+    OnChange = IndicatorStyleChange
     Style = csDropDownList
     TabOrder = 1
   end
@@ -76,6 +72,7 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     BorderSpacing.Left = 6
     BorderSpacing.Right = 6
     Caption = 'Color scheme'
+    FocusControl = CSComboBox
   end
   object ButtonIndicatorStyleComboBox: TComboBox
     AnchorSideLeft.Control = ButtonIndicatorStyleLabel
@@ -92,6 +89,7 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     BorderSpacing.Top = 6
     BorderSpacing.Right = 6
     ItemHeight = 25
+    OnChange = IndicatorStyleChange
     Style = csDropDownList
     TabOrder = 2
   end
@@ -108,29 +106,47 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     Caption = 'Checkbox and radio button style'
     FocusControl = ButtonIndicatorStyleComboBox
   end
-  object BoldCheckBoxMarkCheckBox: TCheckBox
-    AnchorSideLeft.Control = Owner
+  object CheckMarkComboBox: TComboBox
+    AnchorSideLeft.Control = CheckMarkLabel
+    AnchorSideLeft.Side = asrBottom
     AnchorSideTop.Control = ButtonIndicatorStyleComboBox
     AnchorSideTop.Side = asrBottom
+    AnchorSideRight.Control = Owner
+    AnchorSideRight.Side = asrBottom
+    Left = 174
+    Height = 33
+    Top = 123
+    Width = 300
+    Anchors = [akTop, akLeft, akRight]
+    BorderSpacing.Top = 6
+    BorderSpacing.Right = 6
+    ItemHeight = 25
+    Style = csDropDownList
+    TabOrder = 3
+  end
+  object CheckMarkLabel: TLabel
+    AnchorSideLeft.Control = Owner
+    AnchorSideTop.Control = CheckMarkComboBox
+    AnchorSideTop.Side = asrCenter
     Left = 6
     Height = 25
-    Top = 123
-    Width = 235
+    Top = 127
+    Width = 162
     BorderSpacing.Left = 6
-    BorderSpacing.Top = 6
-    Caption = 'Bold checkbox check marks'
-    TabOrder = 3
+    BorderSpacing.Right = 6
+    Caption = 'Windows check mark'
+    FocusControl = CheckMarkComboBox
   end
   object PopupMenuBorderComboBox: TComboBox
     AnchorSideLeft.Control = PopupMenuBorderLabel
     AnchorSideLeft.Side = asrBottom
-    AnchorSideTop.Control = BoldCheckBoxMarkCheckBox
+    AnchorSideTop.Control = CheckMarkComboBox
     AnchorSideTop.Side = asrBottom
     AnchorSideRight.Control = Owner
     AnchorSideRight.Side = asrBottom
     Left = 154
     Height = 33
-    Top = 154
+    Top = 162
     Width = 320
     Anchors = [akTop, akLeft, akRight]
     BorderSpacing.Top = 6
@@ -145,7 +161,7 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     AnchorSideTop.Side = asrCenter
     Left = 6
     Height = 25
-    Top = 158
+    Top = 166
     Width = 142
     BorderSpacing.Left = 6
     BorderSpacing.Right = 6
@@ -161,7 +177,7 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     AnchorSideRight.Side = asrBottom
     Left = 136
     Height = 33
-    Top = 193
+    Top = 201
     Width = 338
     Anchors = [akTop, akLeft, akRight]
     BorderSpacing.Top = 6
@@ -176,7 +192,7 @@ object DarkStyleDSGNOptionsFrame: TDarkStyleDSGNOptionsFrame
     AnchorSideTop.Side = asrCenter
     Left = 6
     Height = 25
-    Top = 197
+    Top = 205
     Width = 124
     BorderSpacing.Left = 6
     BorderSpacing.Right = 6

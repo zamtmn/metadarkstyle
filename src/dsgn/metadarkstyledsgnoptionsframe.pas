@@ -22,15 +22,15 @@ type
     CSComboBox: TComboBox;
     ButtonIndicatorStyleComboBox: TComboBox;
     ButtonIndicatorStyleLabel: TLabel;
-    BoldCheckBoxMarkCheckBox: TCheckBox;
+    CheckMarkComboBox: TComboBox;
+    CheckMarkLabel: TLabel;
     PopupMenuBorderComboBox: TComboBox;
     PopupMenuBorderLabel: TLabel;
     ControlBorderComboBox: TComboBox;
     ControlBorderLabel: TLabel;
     Label1: TLabel;
     Label2: TLabel;
-  private
-
+    procedure IndicatorStyleChange(Sender: TObject);
   public
     function GetTitle: String; override;
     procedure Setup({%H-}ADialog: TAbstractOptionsEditorDialog); override;
@@ -49,16 +49,22 @@ begin
   result:=RSDarkStyleDSGNOptionsFrame;
 end;
 
-procedure SchemeToComboSet(ASch:string;ACombo:TComboBox;curr:integer);
+procedure TDarkStyleDSGNOptionsFrame.IndicatorStyleChange(Sender: TObject);
+var
+  Scheme: TDSColors;
 begin
-  if ASch=MetaDarkStyleDSGNOpt.ColorScheme then
-    ACombo.ItemIndex:=curr;
+  Scheme:=GetScheme(CSComboBox.Text);
+  CheckMarkComboBox.Enabled:=(ButtonIndicatorStyleComboBox.ItemIndex=Ord(bisWindows)) or
+    ((ButtonIndicatorStyleComboBox.ItemIndex=Ord(bisScheme)) and
+      not Scheme.DrawControl.CustomDrawCheckBoxRadioButtons);
+  CheckMarkLabel.Enabled:=CheckMarkComboBox.Enabled;
 end;
 
 procedure TDarkStyleDSGNOptionsFrame.Setup({%H-}ADialog: TAbstractOptionsEditorDialog);
 var
   i:TAppModeOpt;
   Style:TButtonIndicatorStyle;
+  CheckMark:TMetaDarkStyleCheckMark;
   PopupBorder:TPopupMenuBorderSetting;
   Border:TDarkControlBorderStyle;
   itr:TSchemes.TIterator;
@@ -69,6 +75,9 @@ begin
   ButtonIndicatorStyleComboBox.Items.Clear;
   for Style:=Low(TButtonIndicatorStyle) to High(TButtonIndicatorStyle) do
     ButtonIndicatorStyleComboBox.Items.Add(ButtonIndicatorStyleNames[Style]);
+  CheckMarkComboBox.Items.Clear;
+  for CheckMark:=Low(TMetaDarkStyleCheckMark) to High(TMetaDarkStyleCheckMark) do
+    CheckMarkComboBox.Items.Add(CheckMarkNames[CheckMark]);
   PopupMenuBorderComboBox.Items.Clear;
   for PopupBorder:=Low(TPopupMenuBorderSetting) to High(TPopupMenuBorderSetting) do
     PopupMenuBorderComboBox.Items.Add(PopupMenuBorderSettingNames[PopupBorder]);
@@ -94,11 +103,14 @@ end;
 
 procedure TDarkStyleDSGNOptionsFrame.WriteSettings({%H-}AOptions: TAbstractIDEOptions);
 begin
-  MetaDarkStyleDSGNOpt.AppMode:=TAppModeOpt(PAMComboBox.ItemIndex);
-  MetaDarkStyleDSGNOpt.ColorScheme:=CSComboBox.Items[CSComboBox.ItemIndex];
+  if PAMComboBox.ItemIndex >= 0 then
+    MetaDarkStyleDSGNOpt.AppMode:=TAppModeOpt(PAMComboBox.ItemIndex);
+  if CSComboBox.ItemIndex >= 0 then
+    MetaDarkStyleDSGNOpt.ColorScheme:=CSComboBox.Items[CSComboBox.ItemIndex];
   if ButtonIndicatorStyleComboBox.ItemIndex >= 0 then
     MetaDarkStyleDSGNOpt.ButtonIndicatorStyle:=TButtonIndicatorStyle(ButtonIndicatorStyleComboBox.ItemIndex);
-  MetaDarkStyleDSGNOpt.BoldCheckBoxMark:=BoldCheckBoxMarkCheckBox.Checked;
+  if CheckMarkComboBox.ItemIndex >= 0 then
+    MetaDarkStyleDSGNOpt.CheckMark:=TMetaDarkStyleCheckMark(CheckMarkComboBox.ItemIndex);
   if PopupMenuBorderComboBox.ItemIndex >= 0 then
     MetaDarkStyleDSGNOpt.PopupMenuBorderSetting:=TPopupMenuBorderSetting(PopupMenuBorderComboBox.ItemIndex);
   if ControlBorderComboBox.ItemIndex >= 0 then
@@ -108,26 +120,16 @@ begin
 end;
 
 procedure TDarkStyleDSGNOptionsFrame.RestoreSettings({%H-}AOptions: TAbstractIDEOptions);
-var
-  itr:TSchemes.TIterator;
-  i:integer;
 begin
   PAMComboBox.ItemIndex:=ord(MetaDarkStyleDSGNOpt.AppMode);
   ButtonIndicatorStyleComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.ButtonIndicatorStyle);
-  BoldCheckBoxMarkCheckBox.Checked:=MetaDarkStyleDSGNOpt.BoldCheckBoxMark;
+  CheckMarkComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.CheckMark);
   PopupMenuBorderComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.PopupMenuBorderSetting);
   ControlBorderComboBox.ItemIndex:=Ord(MetaDarkStyleDSGNOpt.ControlBorderStyle);
-  SchemeToComboSet('Dark',CSComboBox,0);
-  SchemeToComboSet('White',CSComboBox,1);
-  if Schemes<>nil then begin
-    itr:=Schemes.Min;
-    i:=2;
-    if itr<>nil then repeat
-      SchemeToComboSet(itr.Data.Value.Name,CSComboBox,i);
-      inc(i);
-    until not itr.Next;
-    itr.free;
-  end;
+  CSComboBox.ItemIndex:=CSComboBox.Items.IndexOf(MetaDarkStyleDSGNOpt.ColorScheme);
+  if CSComboBox.ItemIndex < 0 then
+    CSComboBox.ItemIndex:=0;
+  IndicatorStyleChange(nil);
 end;
 
 class function TDarkStyleDSGNOptionsFrame.SupportedOptionsClass: TAbstractIDEOptionsClass;

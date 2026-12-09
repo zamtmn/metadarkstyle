@@ -15,35 +15,32 @@ const
   amOptForceDarkName='Force dark';
   amOptForceLightName='Force light';
 resourcestring
-  RSamOptAllowDarkName=amOptAllowDarkName;
-  RSamOptForceDarkName=amOptForceDarkName;
-  RSamOptForceLightName=amOptForceLightName;
+  RSamOptAllowDarkName='Follow Windows';
+  RSamOptForceDarkName='Dark';
+  RSamOptForceLightName='Light';
   RSIndicatorScheme='Use color scheme';
   RSIndicatorWindows='Windows';
   RSIndicatorMetaDarkStyle='MetaDarkStyle';
-  RSPopupBorderScheme='Use color scheme';
-  RSPopupBorderNative='Native';
-  RSPopupBorderPalette='Palette';
-  RSPopupBorderNone='None';
-  RSControlBorderScheme='Use color scheme';
-  RSControlBorderNative='Native';
-  RSControlBorderPalette='Palette';
-  RSControlBorderNone='None';
+  RSCheckMarkRegular='Regular';
+  RSCheckMarkBold='Bold';
+  RSBorderNative='Native';
+  RSBorderPalette='Palette';
+  RSBorderNone='None';
 
 type
   TAppModeOpt=(amOptAllowDark,amOptForceDark,amOptForceLight);
-  TButtonIndicatorStyle=(bisScheme,bisWindows,bisMetaDarkStyle);
-  TPopupMenuBorderSetting=(pmbScheme,pmbNative,pmbPalette,pmbNone);
 
 const
   AppModeOptStr:array[TAppModeOpt] of String=(amOptAllowDarkName,amOptForceDarkName,amOptForceLightName);
   AppModeOptLocalizedStr:array[TAppModeOpt] of String=(RSamOptAllowDarkName,RSamOptForceDarkName,RSamOptForceLightName);
   ButtonIndicatorStyleNames:array[TButtonIndicatorStyle] of String=(
     RSIndicatorScheme,RSIndicatorWindows,RSIndicatorMetaDarkStyle);
+  CheckMarkNames:array[TMetaDarkStyleCheckMark] of String=(
+    RSIndicatorScheme,RSCheckMarkRegular,RSCheckMarkBold);
   PopupMenuBorderSettingNames:array[TPopupMenuBorderSetting] of String=(
-    RSPopupBorderScheme,RSPopupBorderNative,RSPopupBorderPalette,RSPopupBorderNone);
+    RSIndicatorScheme,RSBorderNative,RSBorderPalette,RSBorderNone);
   ControlBorderStyleNames:array[TDarkControlBorderStyle] of String=(
-    RSControlBorderScheme,RSControlBorderNative,RSControlBorderPalette,RSControlBorderNone);
+    RSIndicatorScheme,RSBorderNative,RSBorderPalette,RSBorderNone);
 
 type
 
@@ -53,14 +50,14 @@ type
       DefaultAppMode:TAppModeOpt=amOptAllowDark;
       DefaultColorScheme:String='Dark';
       DefaultButtonIndicatorStyle:TButtonIndicatorStyle=bisScheme;
-      DefaultBoldCheckBoxMark:Boolean=True;
+      DefaultCheckMark:TMetaDarkStyleCheckMark=mcmScheme;
       DefaultPopupMenuBorderSetting:TPopupMenuBorderSetting=pmbScheme;
       DefaultControlBorderStyle:TDarkControlBorderStyle=cbrsDefault;
     var
       FAppMode:TAppModeOpt;
       FColorScheme:String;
       FButtonIndicatorStyle:TButtonIndicatorStyle;
-      FBoldCheckBoxMark:Boolean;
+      FCheckMark:TMetaDarkStyleCheckMark;
       FPopupMenuBorderSetting:TPopupMenuBorderSetting;
       FControlBorderStyle:TDarkControlBorderStyle;
       FChangeStamp:Integer;
@@ -68,7 +65,7 @@ type
     procedure SetAppMode(AValue:TAppModeOpt);
     procedure SetColorScheme(AValue:String);
     procedure SetButtonIndicatorStyle(AValue:TButtonIndicatorStyle);
-    procedure SetBoldCheckBoxMark(AValue:Boolean);
+    procedure SetCheckMark(AValue:TMetaDarkStyleCheckMark);
     procedure SetPopupMenuBorderSetting(AValue:TPopupMenuBorderSetting);
     procedure SetControlBorderStyle(AValue:TDarkControlBorderStyle);
     function GetModified:Boolean;
@@ -88,7 +85,7 @@ type
     property AppMode:TAppModeOpt read FAppMode write SetAppMode;
     property ColorScheme:String  read FColorScheme write SetColorScheme;
     property ButtonIndicatorStyle:TButtonIndicatorStyle read FButtonIndicatorStyle write SetButtonIndicatorStyle;
-    property BoldCheckBoxMark:Boolean read FBoldCheckBoxMark write SetBoldCheckBoxMark;
+    property CheckMark:TMetaDarkStyleCheckMark read FCheckMark write SetCheckMark;
     property PopupMenuBorderSetting:TPopupMenuBorderSetting read FPopupMenuBorderSetting write SetPopupMenuBorderSetting;
     property ControlBorderStyle:TDarkControlBorderStyle read FControlBorderStyle write SetControlBorderStyle;
   end;
@@ -137,10 +134,10 @@ begin
   IncreaseChangeStamp;
 end;
 
-procedure TMetaDarkStyleDSGNOptions.SetBoldCheckBoxMark(AValue:Boolean);
+procedure TMetaDarkStyleDSGNOptions.SetCheckMark(AValue:TMetaDarkStyleCheckMark);
 begin
-  if FBoldCheckBoxMark=AValue then Exit;
-  FBoldCheckBoxMark:=AValue;
+  if FCheckMark=AValue then Exit;
+  FCheckMark:=AValue;
   IncreaseChangeStamp;
 end;
 
@@ -161,8 +158,9 @@ end;
 constructor TMetaDarkStyleDSGNOptions.Create;
 begin
   FAppMode:=DefaultAppMode;
+  FColorScheme:=DefaultColorScheme;
   FButtonIndicatorStyle:=DefaultButtonIndicatorStyle;
-  FBoldCheckBoxMark:=DefaultBoldCheckBoxMark;
+  FCheckMark:=DefaultCheckMark;
   FPopupMenuBorderSetting:=DefaultPopupMenuBorderSetting;
   FControlBorderStyle:=DefaultControlBorderStyle;
   FChangeStamp:=LUInvalidChangeStamp+1;
@@ -200,7 +198,8 @@ begin
     Cfg.SetDeleteValue('AppMode/Value',AppModeOptStr[AppMode],AppModeOptStr[DefaultAppMode]);
     Cfg.SetDeleteValue('ColorScheme/Value',ColorScheme,DefaultColorScheme);
     Cfg.SetDeleteValue('ButtonIndicatorStyle/Value',Ord(ButtonIndicatorStyle),Ord(DefaultButtonIndicatorStyle));
-    Cfg.SetDeleteValue('BoldCheckBoxMark/Value',BoldCheckBoxMark,DefaultBoldCheckBoxMark);
+    Cfg.SetDeleteValue('CheckMark/Value',Ord(CheckMark),Ord(DefaultCheckMark));
+    Cfg.DeletePath('BoldCheckBoxMark');
     Cfg.SetDeleteValue('PopupMenuBorderStyle/Value',Ord(PopupMenuBorderSetting),Ord(DefaultPopupMenuBorderSetting));
     Cfg.SetDeleteValue('ControlBorderStyle/Value',Ord(ControlBorderStyle),Ord(DefaultControlBorderStyle));
   finally
@@ -222,14 +221,28 @@ procedure TMetaDarkStyleDSGNOptions.LoadFromFile(AFilename: String);
 var
   Cfg: TConfigStorage;
   IndicatorStyle: Integer;
+  CheckMarkIndex: Integer;
   BorderSetting: Integer;
   BorderStyle: Integer;
+  LegacyCheckMark: String;
 begin
   Cfg := GetIDEConfigStorage(AFilename,True);
   try
     AppMode:= Str2AppModeOpt(Cfg.GetValue('AppMode/Value',AppModeOptStr[DefaultAppMode]));
     ColorScheme:= Cfg.GetValue('ColorScheme/Value',DefaultColorScheme);
-    BoldCheckBoxMark:= Cfg.GetValue('BoldCheckBoxMark/Value',DefaultBoldCheckBoxMark);
+    CheckMarkIndex:= Cfg.GetValue('CheckMark/Value',-1);
+    CheckMark:=DefaultCheckMark;
+    if (CheckMarkIndex >= Ord(Low(TMetaDarkStyleCheckMark))) and
+       (CheckMarkIndex <= Ord(High(TMetaDarkStyleCheckMark))) then
+      CheckMark:=TMetaDarkStyleCheckMark(CheckMarkIndex)
+    else if CheckMarkIndex = -1 then
+    begin
+      LegacyCheckMark:=Cfg.GetValue('BoldCheckBoxMark/Value','');
+      if SameText(LegacyCheckMark,'True') then
+        CheckMark:=mcmBold
+      else if SameText(LegacyCheckMark,'False') then
+        CheckMark:=mcmRegular;
+    end;
     IndicatorStyle:= Cfg.GetValue('ButtonIndicatorStyle/Value',Ord(DefaultButtonIndicatorStyle));
     if (IndicatorStyle >= Ord(Low(TButtonIndicatorStyle))) and
        (IndicatorStyle <= Ord(High(TButtonIndicatorStyle))) then

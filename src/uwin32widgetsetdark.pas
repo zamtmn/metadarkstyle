@@ -357,10 +357,60 @@ begin
     SetWindowSubclass(Window, @LightDesignerWindowProc, ID_SUB_LIGHTDESIGNER, 0);
 end;
 
+function GetSysColorBrushDark(nIndex: longint): HBRUSH; stdcall; forward;
+
+const
+  TabDefaultProcProperty = 'MetaDarkStyle.TabDefaultProc';
+
+function PaintTabBackground(Window: HWND; DC: HDC; DefaultProc: Windows.WNDPROC): Boolean;
+var
+  Bounds, Clip: TRect;
+  PaintDC: HDC;
+  Buffer: HPAINTBUFFER;
+  Brush: HBRUSH;
+begin
+  Result:= False;
+  if not GetClientRect(Window, Bounds) or (GetClipBox(DC, Clip) = ERROR) then Exit;
+  if not IntersectRect(Bounds, Bounds, Clip) then Exit(True);
+
+  Brush:= GetSysColorBrushDark(COLOR_BTNFACE);
+  if SendMessage(Window, TCM_GETITEMCOUNT, 0, 0) = 0 then
+    Exit(Windows.FillRect(DC, Bounds, Brush) <> 0);
+
+  if not Assigned(BeginBufferedPaint) then Exit;
+  Buffer:= BeginBufferedPaint(DC, @Bounds, BPBF_COMPATIBLEBITMAP, nil, PaintDC);
+  if Buffer = 0 then Exit;
+  try
+    Result:= Windows.FillRect(PaintDC, Bounds, Brush) <> 0;
+    if Result then
+      CallWindowProcW(DefaultProc, Window, WM_PRINTCLIENT, PaintDC, PRF_CLIENT);
+  finally
+    EndBufferedPaint(Buffer, Result);
+  end;
+end;
+
+function TabControlDefaultProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
+  lParam: Windows.LPARAM): LRESULT; stdcall;
+var
+  TabControl: TCustomTabControl;
+  DefaultProc: Windows.WNDPROC;
+begin
+  DefaultProc:= Windows.WNDPROC(GetPropW(Window, TabDefaultProcProperty));
+  if (Msg = WM_ERASEBKGND) and (wParam <> 0) and
+     not PaintingLightDesigner and ThemeServices.ThemesEnabled then
+  begin
+    TabControl:= TCustomTabControl(GetWin32WindowInfo(Window)^.WinControl);
+    if not IsLightDesignerControl(TabControl) and
+       PaintTabBackground(Window, HDC(wParam), DefaultProc) then Exit(1);
+  end;
+  Result:= CallWindowProcW(DefaultProc, Window, Msg, wParam, lParam);
+end;
+
 function TabControlPaintProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
   lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
 var
   PreviousTabControl: TCustomTabControl;
+  DefaultProc: Windows.WNDPROC;
 begin
   case Msg of
     WM_PAINT, WM_PRINT, WM_PRINTCLIENT, WM_ERASEBKGND:
@@ -374,17 +424,33 @@ begin
         end;
       end;
     WM_NCDESTROY:
-      RemoveWindowSubclass(Window, @uWin32WidgetSetDark.TabControlPaintProc, uISubClass);
+      begin
+        DefaultProc:= Windows.WNDPROC(RemovePropW(Window, TabDefaultProcProperty));
+        if Assigned(DefaultProc) then
+          GetWin32WindowInfo(Window)^.DefWndProc:= DefaultProc;
+        RemoveWindowSubclass(Window, @uWin32WidgetSetDark.TabControlPaintProc, uISubClass);
+      end;
   end;
   Result:= DefSubclassProc(Window, Msg, wParam, lParam);
 end;
 
 class function TWin32WSCustomTabControlDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
+var
+  Info: PWin32WindowInfo;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
-  if Result <> 0 then
-    SetWindowSubclass(Result, @TabControlPaintProc, ID_SUB_TABCONTROL, DWORD_PTR(AWinControl));
+  if Result = 0 then Exit;
+  if not SetWindowSubclass(Result, @TabControlPaintProc, ID_SUB_TABCONTROL,
+    DWORD_PTR(AWinControl)) then Exit;
+
+  if (AWinControl is TTabControl) or (TCustomTabControl(AWinControl).TabPosition = tpTop) or
+     IsLightDesignerControl(AWinControl) then Exit;
+
+  Info:= GetWin32WindowInfo(Result);
+  if Assigned(Info^.DefWndProc) and
+     SetPropW(Result, TabDefaultProcProperty, THandle(Info^.DefWndProc)) then
+    Info^.DefWndProc:= @TabControlDefaultProc;
 end;
 
 function TabStripVisible(DC: HDC): Boolean;
@@ -850,8 +916,6 @@ const
 
 var
   PopupMenuHook: HHOOK;
-
-function GetSysColorBrushDark(nIndex: longint): HBRUSH; stdcall; forward;
 
 function PaintPopupMenuBorder(Window: HWND; DC: HDC; DrawBorder: Boolean): Boolean;
 var

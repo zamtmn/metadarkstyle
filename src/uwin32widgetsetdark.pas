@@ -2519,7 +2519,8 @@ begin
   Result:= DefWindowProcW(Window, Msg, WParam, LParam);
 end;
 
-procedure DrawCheckBox(hTheme: HTHEME; hdc: HDC; iPartId, iStateId: Integer; const pRect: TRect;
+procedure DrawCheckBox(hTheme: HTHEME; hdc: HDC;
+  iPartId, iStateId: Integer; const pRect: TRect;
   pClipRect: PRECT);
 var
   LCanvas: TCanvas;
@@ -2538,28 +2539,39 @@ begin
 
     // Fill checkbox rect
     LCanvas.Font.Name:= 'Segoe MDL2 Assets';
+
+    // Scale checkbox glyph according to rectangle size
+    LCanvas.Font.Height:= -Min(pRect.Width, pRect.Height);
+
     LCanvas.Font.Color:= SysColor[COLOR_WINDOW];
-    LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, MDL_CHECKBOX_FILLED, AStyle);
+    LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y,
+      MDL_CHECKBOX_FILLED, AStyle);
 
     // Draw checkbox border
-    if iStateId in [CBS_UNCHECKEDHOT, CBS_MIXEDHOT, CBS_CHECKEDHOT] then
+    if iStateId in [CBS_UNCHECKEDHOT, CBS_MIXEDHOT,
+                    CBS_CHECKEDHOT] then
       LCanvas.Font.Color:= SysColor[COLOR_HIGHLIGHT]
     else begin
-      LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT];//RGBToColor(192, 192, 192);
+      LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT];
     end;
-    LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, MDL_CHECKBOX_OUTLINE, AStyle);
+
+    LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y,
+      MDL_CHECKBOX_OUTLINE, AStyle);
 
     // Draw checkbox state
     if iStateId in [CBS_MIXEDDISABLED, CBS_CHECKEDDISABLED] then
       LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT]
     else
       LCanvas.Font.Color:= SysColor[COLOR_WINDOWTEXT];
+
     if iStateId in [CBS_MIXEDNORMAL, CBS_MIXEDHOT,
                     CBS_MIXEDPRESSED, CBS_MIXEDDISABLED] then
-      LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, MDL_CHECKBOX_GRAYED, AStyle)
+      LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y,
+        MDL_CHECKBOX_GRAYED, AStyle)
     else if iStateId in [CBS_CHECKEDNORMAL, CBS_CHECKEDHOT,
                          CBS_CHECKEDPRESSED, CBS_CHECKEDDISABLED] then
-      LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y, MDL_CHECKBOX_CHECKED, AStyle);
+      LCanvas.TextRect(pRect, pRect.TopLeft.X, pRect.TopLeft.Y,
+        MDL_CHECKBOX_CHECKED, AStyle);
   finally
     LCanvas.Handle:= 0;
     LCanvas.Free;

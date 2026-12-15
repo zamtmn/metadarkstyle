@@ -1261,14 +1261,24 @@ end;
 
 class function TWin32WSCustomMemoDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
+var
+  P: TCreateParams;
 begin
+  P:= AParams;
 
   if not (csDesigning in AWinControl.ComponentState) then begin
+    if not UseNativeDrawing and not IsLightDesignerControl(AWinControl) and
+       (ControlBorderFor(DrawControl, cbkMemo) = cbrsDefault) then
+    begin
+      P.ExStyle:= P.ExStyle and not WS_EX_CLIENTEDGE;
+      if DrawControl.BorderStyleOverride then
+        P.Style:= P.Style and not WS_BORDER;
+    end;
     AWinControl.Color:= SysColor[COLOR_WINDOW];
     AWinControl.Font.Color:= SysColor[COLOR_WINDOWTEXT];
   end;
 
-  Result:= inherited CreateHandle(AWinControl, AParams);
+  Result:= inherited CreateHandle(AWinControl, P);
 
   if not (csDesigning in AWinControl.ComponentState) then begin
     EnableDarkStyle(Result);
@@ -2766,9 +2776,33 @@ var
   AStyle: TTextStyle;
   Arrow: string;
   Thumb: TRect;
-  Hot: Boolean;
+  Hot, DarkColors: Boolean;
   SavedDC: Integer;
+  Background, ThumbColor, HotThumbColor, DisabledArrowColor,
+    HotArrowColor, HotArrowBackground: TColor;
 begin
+  DarkColors:= (299 * Integer(GetRValue(SysColor[COLOR_WINDOW])) +
+    587 * Integer(GetGValue(SysColor[COLOR_WINDOW])) +
+    114 * Integer(GetBValue(SysColor[COLOR_WINDOW]))) < 128000;
+  if DarkColors then
+  begin
+    Background:= SysColor[COLOR_BTNSHADOW];
+    ThumbColor:= RGBToColor(77, 77, 77);
+    HotThumbColor:= RGBToColor(88, 88, 88);
+    DisabledArrowColor:= RGBToColor(82, 82, 82);
+    HotArrowColor:= SysColor[COLOR_HIGHLIGHTTEXT];
+    HotArrowBackground:= SysColor[COLOR_SCROLLBAR];
+  end
+  else
+  begin
+    Background:= SysColor[COLOR_3DLIGHT];
+    ThumbColor:= RGBToColor(210, 210, 210);
+    HotThumbColor:= RGBToColor(188, 188, 188);
+    DisabledArrowColor:= SysColor[COLOR_ACTIVEBORDER];
+    HotArrowColor:= SysColor[COLOR_WINDOWTEXT];
+    HotArrowBackground:= ThumbColor;
+  end;
+
   SavedDC:= SaveDC(hdc);
   if SavedDC = 0 then Exit;
   LCanvas:= TCanvas.Create;
@@ -2776,7 +2810,7 @@ begin
     if Assigned(pClipRect) then
       with pClipRect^ do IntersectClipRect(hdc, Left, Top, Right, Bottom);
     LCanvas.Handle:= hdc;
-    LCanvas.Brush.Color:= SysColor[COLOR_SCROLLBAR];
+    LCanvas.Brush.Color:= Background;
     case iPartId of
       SBP_ARROWBTN:
       begin
@@ -2793,39 +2827,48 @@ begin
         end;
         Hot:= iStateId in [ABS_UPHOT, ABS_DOWNHOT, ABS_LEFTHOT, ABS_RIGHTHOT,
           ABS_UPPRESSED, ABS_DOWNPRESSED, ABS_LEFTPRESSED, ABS_RIGHTPRESSED];
-        LCanvas.Font.Color:= SysColor[COLOR_BTNTEXT];
+        LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT];
         if Hot then
         begin
-          LCanvas.Brush.Color:= SysColor[COLOR_HIGHLIGHT];
-          LCanvas.Font.Color:= SysColor[COLOR_HIGHLIGHTTEXT];
+          LCanvas.Brush.Color:= HotArrowBackground;
+          LCanvas.Font.Color:= HotArrowColor;
         end
         else if iStateId in [ABS_UPDISABLED, ABS_DOWNDISABLED, ABS_LEFTDISABLED, ABS_RIGHTDISABLED] then
-          LCanvas.Font.Color:= SysColor[COLOR_GRAYTEXT];
+          LCanvas.Font.Color:= DisabledArrowColor;
         LCanvas.FillRect(pRect);
         AStyle:= LCanvas.TextStyle;
         AStyle.Alignment:= taCenter;
         AStyle.Layout:= tlCenter;
+        AStyle.ShowPrefix:= True;
         LCanvas.Font.Name:= 'Segoe MDL2 Assets';
         LCanvas.TextRect(pRect, pRect.Left, pRect.Top, Arrow, AStyle);
       end;
-      SBP_THUMBBTNHORZ, SBP_THUMBBTNVERT:
+      SBP_GRIPPERHORZ, SBP_GRIPPERVERT:
       begin
-        LCanvas.FillRect(pRect);
         Thumb:= pRect;
-        if iPartId = SBP_THUMBBTNHORZ then
-          InflateRect(Thumb, 0, -Max(1, (Thumb.Bottom - Thumb.Top) div 5))
-        else
-          InflateRect(Thumb, -Max(1, (Thumb.Right - Thumb.Left) div 5), 0);
+        if iPartId = SBP_GRIPPERHORZ then
+        begin
+          if Thumb.Bottom - Thumb.Top > 17 then
+            InflateRect(Thumb, 0, -3);
+        end
+        else if Thumb.Right - Thumb.Left > 19 then
+        begin
+          Inc(Thumb.Left, 2);
+          if DarkColors then
+            Dec(Thumb.Right, 2);
+        end;
         Hot:= iStateId in [SCRBS_HOT, SCRBS_PRESSED];
         if Hot then
-          LCanvas.Brush.Color:= SysColor[COLOR_HIGHLIGHT]
+          LCanvas.Brush.Color:= HotThumbColor
         else
-          LCanvas.Brush.Color:= SysColor[COLOR_BTNHIGHLIGHT];
+          LCanvas.Brush.Color:= ThumbColor;
         LCanvas.FillRect(Thumb);
-        LCanvas.Brush.Color:= SysColor[COLOR_ACTIVEBORDER];
-        LCanvas.FrameRect(Thumb);
+        if Hot then
+        begin
+          LCanvas.Brush.Color:= SysColor[COLOR_GRAYTEXT];
+          LCanvas.FrameRect(Thumb);
+        end;
       end;
-      SBP_GRIPPERHORZ, SBP_GRIPPERVERT: ;
       else LCanvas.FillRect(pRect);
     end;
   finally

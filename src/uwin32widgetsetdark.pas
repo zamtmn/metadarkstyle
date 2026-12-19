@@ -407,11 +407,104 @@ begin
   Result:= CallWindowProcW(DefaultProc, Window, Msg, wParam, lParam);
 end;
 
+function DrawTabBackground(Theme: HTHEME; DC: HDC; Part, State: Integer;
+  const Bounds: TRect; ClipRect: PRECT): HRESULT; forward;
+
+procedure PaintVerticalTabs(Window: HWND; DC: HDC; Count: Integer);
+var
+  I, Index, Selected, Hot, State, Part, W, H: Integer;
+  R, Bounds: TRect;
+  Points: array[0..2] of TPoint;
+  Item: TTCItemW;
+  Caption: array[0..1023] of WideChar;
+  Images: HIMAGELIST;
+  Bitmap: Graphics.TBitmap;
+  TabDC: HDC;
+  OldFont: HGDIOBJ;
+  Hit: TTCHitTestInfo;
+  RightSide: Boolean;
+begin
+  RightSide:= GetWindowLong(Window, GWL_STYLE) and TCS_RIGHT <> 0;
+  Selected:= SendMessage(Window, TCM_GETCURSEL, 0, 0);
+  Images:= SendMessage(Window, TCM_GETIMAGELIST, 0, 0);
+  Hot:= -1;
+  if (GetWindowLong(Window, GWL_STYLE) and TCS_HOTTRACK <> 0) and
+     IsWindowEnabled(Window) and GetCursorPos(Hit.pt) and (WindowFromPoint(Hit.pt) = Window) then
+  begin
+    Windows.ScreenToClient(Window, Hit.pt);
+    Hot:= SendMessage(Window, TCM_HITTEST, 0, LPARAM(@Hit));
+  end;
+  GetClientRect(Window, Bounds);
+  Windows.FillRect(DC, Bounds, GetSysColorBrushDark(COLOR_BTNFACE));
+  SendMessage(Window, TCM_ADJUSTRECT, 0, LPARAM(@Bounds));
+  InflateRect(Bounds, 3, 3);
+  DrawTabBackground(0, DC, TABP_PANE, 0, Bounds, nil);
+  Item:= Default(TTCItemW);
+  Item.mask:= TCIF_TEXT or TCIF_IMAGE;
+  Item.pszText:= @Caption[0];
+  Item.cchTextMax:= Length(Caption);
+  Bitmap:= Graphics.TBitmap.Create;
+  try
+    for I:= 0 to Count do
+    begin
+      if I = Selected then Continue;
+      Index:= I;
+      if I = Count then Index:= Selected;
+      if (Index < 0) or (SendMessage(Window, TCM_GETITEMRECT, Index, LPARAM(@R)) = 0) then Continue;
+      State:= TIS_NORMAL;
+      Part:= TABP_TABITEM;
+      if Index = Selected then
+      begin
+        State:= TIS_SELECTED;
+        InflateRect(R, 2, 2);
+      end
+      else if Index = Hot then State:= TIS_HOT;
+      if not Windows.RectVisible(DC, R) or
+         (SendMessage(Window, TCM_GETITEMW, Index, LPARAM(@Item)) = 0) then Continue;
+      Hit.pt:= Types.Point((R.Left + R.Right) div 2, R.Bottom);
+      if RightSide then Hit.pt.Y:= R.Top - 1;
+      if SendMessage(Window, TCM_HITTEST, 0, LPARAM(@Hit)) = -1 then
+        Part:= TABP_TABITEMLEFTEDGE;
+      Bitmap.SetSize(R.Bottom - R.Top, R.Right - R.Left);
+      Bounds:= Types.Rect(0, 0, Bitmap.Width, Bitmap.Height);
+      TabDC:= Bitmap.Canvas.Handle;
+      Windows.FillRect(TabDC, Bounds, GetSysColorBrushDark(COLOR_BTNFACE));
+      DrawTabBackground(0, TabDC, Part, State, Bounds, nil);
+      if (Item.iImage >= 0) and (Images <> 0) and ImageList_GetIconSize(Images, W, H) then
+      begin
+        ImageList_Draw(Images, Item.iImage, TabDC, 3, (Bitmap.Height - H) div 2, ILD_TRANSPARENT);
+        Inc(Bounds.Left, W + 3);
+      end;
+      OldFont:= SelectObject(TabDC, PaintingTabControl.Font.Handle);
+      SetBkMode(TabDC, TRANSPARENT);
+      SetTextColor(TabDC, SysColor[COLOR_BTNTEXT]);
+      Windows.DrawTextW(TabDC, Item.pszText, -1, Bounds,
+        DT_CENTER or DT_VCENTER or DT_SINGLELINE or DT_END_ELLIPSIS);
+      SelectObject(TabDC, OldFont);
+      Points[0]:= Types.Point(R.Left, R.Bottom);
+      Points[1]:= R.TopLeft;
+      Points[2]:= R.BottomRight;
+      if RightSide then
+      begin
+        Points[0]:= Types.Point(R.Right, R.Top);
+        Points[1]:= R.BottomRight;
+        Points[2]:= R.TopLeft;
+      end;
+      Windows.PlgBlt(DC, Points, TabDC, 0, 0, Bitmap.Width, Bitmap.Height, 0, 0, 0);
+    end;
+  finally
+    Bitmap.Free;
+  end;
+end;
+
 function TabControlPaintProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM;
   lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
 var
   PreviousTabControl: TCustomTabControl;
   DefaultProc: Windows.WNDPROC;
+  PS: Windows.PAINTSTRUCT;
+  DC: HDC;
+  Count: Integer;
 begin
   case Msg of
     WM_PAINT, WM_PRINT, WM_PRINTCLIENT, WM_ERASEBKGND:
@@ -419,6 +512,26 @@ begin
         PreviousTabControl:= PaintingTabControl;
         PaintingTabControl:= TCustomTabControl(dwRefData);
         try
+          if (Msg <> WM_PRINT) and (PaintingTabControl.TabPosition in [tpLeft, tpRight]) and
+             not UseNativeDrawing and not PaintingLightDesigner and
+             not IsLightDesignerControl(PaintingTabControl) and
+             (ControlBorderFor(DrawControl, cbkTabs) <> cbrsNative) and
+             (GetWindowLong(Window, GWL_STYLE) and (TCS_OWNERDRAWFIXED or TCS_BUTTONS) = 0) then
+          begin
+            Count:= SendMessage(Window, TCM_GETITEMCOUNT, 0, 0);
+            if Count > 0 then
+            begin
+              if Msg = WM_ERASEBKGND then Exit(1);
+              DC:= HDC(wParam);
+              if DC = 0 then DC:= Windows.BeginPaint(Window, PS);
+              try
+                PaintVerticalTabs(Window, DC, Count);
+              finally
+                if wParam = 0 then Windows.EndPaint(Window, PS);
+              end;
+              Exit(0);
+            end;
+          end;
           Exit(DefSubclassProc(Window, Msg, wParam, lParam));
         finally
           PaintingTabControl:= PreviousTabControl;
@@ -1700,9 +1813,6 @@ begin
   end;
   Result:= TrampolineDrawThemeBackground(hTheme, DC, Part, State, Bounds, ClipRect);
 end;
-
-function DrawTabBackground(Theme: HTHEME; DC: HDC; Part, State: Integer;
-  const Bounds: TRect; ClipRect: PRECT): HRESULT; forward;
 
 {
   Draws the border and fill defined by the visual style for the specified control part

@@ -67,6 +67,8 @@ begin
   UCName:=UpperCase(AName);
   if UCName='DARK' then
     result:=DefaultDark
+  else if UCName='WHITE' then
+    result:=DefaultWhite
   else begin
     ps:=GetSchemeMutable(AName);
     if ps=nil then

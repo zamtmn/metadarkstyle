@@ -1980,7 +1980,8 @@ begin
       end;
     end;
   end else if (hTheme = Win32Theme.Theme[teToolBar]) then begin
-    if iPartId in [TP_BUTTON, TP_SPLITBUTTON, TP_SPLITBUTTONDROPDOWN] then
+    if (iPartId in [TP_BUTTON, TP_SPLITBUTTON]) or
+       ((iPartId = TP_SPLITBUTTONDROPDOWN) and not (iStateId in [TS_NORMAL, TS_DISABLED])) then
     begin
       LCanvas:= TCanvas.Create;
       try

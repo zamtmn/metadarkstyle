@@ -1333,6 +1333,34 @@ end;
 
 { TWin32WSCustomListViewDark }
 
+type
+  TCustomListViewAccess = class(TCustomListView);
+
+var
+  ListViewParentMsgHandler: TParentMsgHandlerProc = nil;
+
+function ListViewParentMsgHandlerDark(const AWinControl: TWinControl; Window: HWND;
+  Msg: UINT; WParam: Windows.WPARAM; LParam: Windows.LPARAM;
+  var MsgResult: Windows.LRESULT; var WinProcess: Boolean): Boolean;
+var
+  Draw: PNMLVCustomDraw absolute LParam;
+  ListView: TCustomListViewAccess;
+begin
+  Result:= ListViewParentMsgHandler(AWinControl, Window, Msg, WParam, LParam, MsgResult, WinProcess);
+  if (Msg <> WM_NOTIFY) or (Integer(Draw^.nmcd.hdr.code) <> NM_CUSTOMDRAW) or
+     (Draw^.nmcd.dwDrawStage and CDDS_ITEMPREPAINT <> CDDS_ITEMPREPAINT) or
+     (MsgResult and CDRF_SKIPDEFAULT <> 0) then Exit;
+
+  SetBkMode(Draw^.nmcd.hdc, TRANSPARENT);
+  if (Draw^.nmcd.dwDrawStage and CDDS_SUBITEM <> 0) and (Draw^.iSubItem = 0) then Exit;
+
+  ListView:= TCustomListViewAccess(AWinControl);
+  if ListView.Canvas.Font.Color = clDefault then
+    Draw^.clrText:= SysColor[COLOR_WINDOWTEXT];
+  if ListView.Canvas.Brush.Color = ListView.Brush.Color then
+    Draw^.clrTextBk:= CLR_NONE;
+end;
+
 function ListViewWindowProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM; lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
 var NMHdr: PNMHDR; NMCustomDraw: PNMCustomDraw;
 begin
@@ -1364,10 +1392,18 @@ end;
 
 class function TWin32WSCustomListViewDark.CreateHandle(
   const AWinControl: TWinControl; const AParams: TCreateParams): HWND;
+var
+  Info: PWin32WindowInfo;
 begin
   Result:= inherited CreateHandle(AWinControl, AParams);
-  if not IsLightDesignerControl(AWinControl) then
+  if not IsLightDesignerControl(AWinControl) then begin
     SetWindowSubclass(Result, @ListViewWindowProc, ID_SUB_LISTVIEW, 0);
+    Info:= GetWin32WindowInfo(Result);
+    if Assigned(Info^.ParentMsgHandler) then begin
+      ListViewParentMsgHandler:= Info^.ParentMsgHandler;
+      Info^.ParentMsgHandler:= @ListViewParentMsgHandlerDark;
+    end;
+  end;
   if not (csDesigning in AWinControl.ComponentState) then begin
      EnableDarkStyle(Result);
      ApplyControlBorder(Result, AWinControl, cbkListView, cbrsNone, cbpPlain);

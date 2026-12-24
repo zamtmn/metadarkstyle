@@ -1336,6 +1336,10 @@ end;
 function ListViewWindowProc(Window: HWND; Msg: UINT; wParam: Windows.WPARAM; lParam: Windows.LPARAM; uISubClass: UINT_PTR; dwRefData: DWORD_PTR): LRESULT; stdcall;
 var NMHdr: PNMHDR; NMCustomDraw: PNMCustomDraw;
 begin
+  if Msg = LVM_SETTEXTBKCOLOR then
+    LParam := Windows.LPARAM(CLR_NONE)
+  else if (Msg = LVM_SETTEXTCOLOR) and (LParam = clBlack) then
+    LParam := SysColor[COLOR_WINDOWTEXT];
   If Msg = WM_NOTIFY then begin
     NMHdr := PNMHDR(LParam);
     if NMHdr^.code = NM_CUSTOMDRAW then begin
@@ -3561,7 +3565,7 @@ begin
   else if lstrcmpiW(pszClassList, 'ListView') = 0 then
   begin
     ListView_SetBkColor(hwnd, SysColor[COLOR_WINDOW]);
-    ListView_SetTextBkColor(hwnd, SysColor[COLOR_WINDOW]);
+    ListView_SetTextBkColor(hwnd, CLR_NONE);
     ListView_SetTextColor(hwnd, SysColor[COLOR_WINDOWTEXT]);
   end
 
